@@ -13,6 +13,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+data = [
+    "huggingface_hub>=0.24",
+]
 embed = [
     "open_clip_torch>=2.24",
     "pillow>=10",
