@@ -2,7 +2,7 @@
 
 sop-video-agent is a Python agent that watches factory and warehouse video, calls tools to find safety-SOP violations, and reports when and why they happen. It ships with a reproducible benchmark that measures accuracy, latency and cost.
 
-> **Status:** early development. Nothing is runnable yet.
+> **Status:** early development. Video ingest and text-to-clip search work; rule checking and the agent are not implemented yet.
 
 ## Scope
 
@@ -12,6 +12,19 @@ sop-video-agent is a Python agent that watches factory and warehouse video, call
 - A FastAPI service and a React/TypeScript dashboard for comparing runs.
 
 Out of scope: live RTSP streams, identifying people, production deployment.
+
+## Quick start
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev,data,embed]"
+
+sva fetch --split test      # downloads ~2 GB into data/behaviours
+sva index                   # embeds clips at 1 fps
+sva search "forklift carrying too many blocks"
+sva eval-search             # Recall@5 on eval/queries.json
+make run                    # API: POST /videos, GET /search, GET /health
+```
 
 ## Data
 
