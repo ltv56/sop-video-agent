@@ -3,7 +3,7 @@ PY ?= python
 .PHONY: install lint typecheck test check run
 
 install:
-	$(PY) -m pip install -e ".[dev]"
+	$(PY) -m pip install -e ".[dev,data]"
 
 lint:
 	$(PY) -m ruff check .
