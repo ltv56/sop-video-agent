@@ -1,0 +1,122 @@
+[
+  {
+    "text": "a worker walking outside the marked safe walkway",
+    "label": "Safe Walkway Violation"
+  },
+  {
+    "text": "person stepping out of the pedestrian lane in a factory",
+    "label": "Safe Walkway Violation"
+  },
+  {
+    "text": "worker crossing the floor away from the designated walkway",
+    "label": "Safe Walkway Violation"
+  },
+  {
+    "text": "a worker walking inside the marked safe walkway",
+    "label": "Safe Walkway"
+  },
+  {
+    "text": "person following the pedestrian lane in a factory",
+    "label": "Safe Walkway"
+  },
+  {
+    "text": "worker walking along the designated path",
+    "label": "Safe Walkway"
+  },
+  {
+    "text": "worker repairing a machine without protective gear",
+    "label": "Unauthorized Intervention"
+  },
+  {
+    "text": "person touching factory equipment without safety equipment",
+    "label": "Unauthorized Intervention"
+  },
+  {
+    "text": "worker reaching into a machine without authorization",
+    "label": "Unauthorized Intervention"
+  },
+  {
+    "text": "worker with safety gloves and helmet servicing a machine",
+    "label": "Authorized Intervention"
+  },
+  {
+    "text": "person wearing protective equipment working on factory equipment",
+    "label": "Authorized Intervention"
+  },
+  {
+    "text": "properly equipped worker maintaining a machine",
+    "label": "Authorized Intervention"
+  },
+  {
+    "text": "electrical panel with its cover left open",
+    "label": "Opened Panel Cover"
+  },
+  {
+    "text": "open electrical cabinet door in a factory",
+    "label": "Opened Panel Cover"
+  },
+  {
+    "text": "machine panel cover not closed after work",
+    "label": "Opened Panel Cover"
+  },
+  {
+    "text": "electrical panel with its cover closed",
+    "label": "Closed Panel Cover"
+  },
+  {
+    "text": "closed electrical cabinet in a factory",
+    "label": "Closed Panel Cover"
+  },
+  {
+    "text": "machine panel cover properly shut",
+    "label": "Closed Panel Cover"
+  },
+  {
+    "text": "forklift carrying three or more blocks",
+    "label": "Carrying Overload with Forklift"
+  },
+  {
+    "text": "forklift with an overloaded stack of blocks",
+    "label": "Carrying Overload with Forklift"
+  },
+  {
+    "text": "forklift transporting too many blocks at once",
+    "label": "Carrying Overload with Forklift"
+  },
+  {
+    "text": "forklift carrying one or two blocks",
+    "label": "Safe Carrying"
+  },
+  {
+    "text": "forklift transporting a small safe load",
+    "label": "Safe Carrying"
+  },
+  {
+    "text": "forklift moving two blocks",
+    "label": "Safe Carrying"
+  },
+  {
+    "text": "worker walking outside the lane on the factory floor",
+    "label": "Safe Walkway Violation"
+  },
+  {
+    "text": "worker without gloves fixing equipment",
+    "label": "Unauthorized Intervention"
+  },
+  {
+    "text": "open panel door on a machine",
+    "label": "Opened Panel Cover"
+  },
+  {
+    "text": "forklift carrying a heavy load of many blocks",
+    "label": "Carrying Overload with Forklift"
+  },
+  {
+    "text": "worker in a safety vest inside the walkway",
+    "label": "Safe Walkway"
+  },
+  {
+    "text": "closed panel door on a machine",
+    "label": "Closed Panel Cover"
+  }
+]
