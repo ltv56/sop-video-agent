@@ -13,6 +13,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+embed = [
+    "open_clip_torch>=2.24",
+    "pillow>=10",
+    "torch>=2.2",
+]
 dev = [
     "httpx>=0.27",
     "mypy>=1.10",
@@ -40,3 +45,7 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["open_clip", "torch", "PIL", "PIL.*"]
+ignore_missing_imports = true
