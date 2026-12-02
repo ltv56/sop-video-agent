@@ -1,10 +1,12 @@
 import argparse
+import json
 from pathlib import Path
 
 from sop_video_agent import behaviours
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
+from sop_video_agent.recall import Query, recall_at_k
 
 DEFAULT_ROOT = Path("data/behaviours")
 
@@ -24,6 +26,10 @@ def main(argv: list[str] | None = None) -> None:
     search.add_argument("query")
     search.add_argument("-k", type=int, default=5)
 
+    recall = sub.add_parser("eval-search", help="Recall@K on the labelled query set")
+    recall.add_argument("--queries", type=Path, default=Path("eval/queries.json"))
+    recall.add_argument("-k", type=int, default=5)
+
     args = parser.parse_args(argv)
     root: Path = args.root
     index_path = root / "index.npz"
@@ -36,6 +42,11 @@ def main(argv: list[str] | None = None) -> None:
         built = build_index(root, labels, OpenClipEmbedder(), fps=args.fps)
         built.save(index_path)
         print(f"indexed {len(labels)} clips")
+    elif args.command == "eval-search":
+        labels = behaviours.read_manifest(root / "manifest.jsonl")
+        queries = [Query(**q) for q in json.loads(args.queries.read_text(encoding="utf-8"))]
+        score = recall_at_k(ClipIndex.load(index_path), OpenClipEmbedder(), labels, queries, args.k)
+        print(f"Recall@{args.k} = {score:.3f} (N={len(queries)} queries)")
     else:
         by_id = {lab.clip_id: lab for lab in behaviours.read_manifest(root / "manifest.jsonl")}
         loaded = ClipIndex.load(index_path)
