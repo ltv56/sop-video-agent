@@ -1,0 +1,8 @@
+.git
+.venv
+.github
+tests
+notes
+__pycache__
+*.mp4
+data
