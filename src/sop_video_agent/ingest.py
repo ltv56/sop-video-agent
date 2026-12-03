@@ -1,9 +1,12 @@
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 import av
 import numpy as np
 import numpy.typing as npt
+
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -26,6 +29,12 @@ def probe(path: Path) -> VideoInfo:
         fps = float(stream.average_rate or 0)
         duration = float(container.duration or 0) / av.time_base
         return VideoInfo(stream.codec_context.width, stream.codec_context.height, fps, duration)
+
+
+def pick_evenly(items: list[T], n: int) -> list[T]:
+    if len(items) <= n:
+        return items
+    return [items[i * len(items) // n] for i in range(n)]
 
 
 def sample_frames(
