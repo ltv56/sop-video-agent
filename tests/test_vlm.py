@@ -94,3 +94,16 @@ def test_openai_compat_client_parses_response() -> None:
     assert [c["type"] for c in content] == ["image_url", "image_url", "text"]
     assert content[0]["image_url"]["url"].startswith("data:image/jpeg;base64,")
     assert seen["auth"] == "Bearer k"
+
+
+def test_max_side_resizes_and_only_changes_cache_params_when_not_default() -> None:
+    from sop_video_agent.vlm import to_data_url
+
+    big = np.zeros((1080, 1920, 3), np.uint8)
+    small = to_data_url(big, max_side=320)
+    large = to_data_url(big, max_side=1024)
+    assert len(small) < len(large)
+    default = OpenAICompatClient("http://x/v1", "m")
+    custom = OpenAICompatClient("http://x/v1", "m", max_side=1024)
+    assert "max_side" not in default.params
+    assert custom.params["max_side"] == 1024
