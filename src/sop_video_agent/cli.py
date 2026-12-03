@@ -45,9 +45,10 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--split", choices=["train", "test"], default="test")
     run.add_argument("--limit", type=int, default=0)
     run.add_argument("--fps", type=float, default=1.0)
+    run.add_argument("--max-side", type=int, default=640)
     run.add_argument("--workers", type=int, default=1)
     run.add_argument("--ask", choices=["per-rule", "all"], default="per-rule")
-    run.add_argument("--prompt", default="v1", choices=["v1", "v2"])
+    run.add_argument("--prompt", default="v1", choices=["v1", "v2", "v3"])
     run.add_argument("--max-frames", type=int, default=8)
     run.add_argument("--mode", choices=["record", "replay"], default="record")
     run.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
@@ -81,7 +82,10 @@ def main(argv: list[str] | None = None) -> None:
         if args.limit:
             labels = labels[: args.limit]
         client = OpenAICompatClient(
-            args.base_url, args.model, api_key=os.environ.get(args.api_key_env, "")
+            args.base_url,
+            args.model,
+            api_key=os.environ.get(args.api_key_env, ""),
+            max_side=args.max_side,
         )
         vlm = CachedVLM(client, VLMCache(args.cache), args.mode)
         config = RunConfig(

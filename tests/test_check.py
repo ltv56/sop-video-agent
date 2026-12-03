@@ -130,3 +130,20 @@ def test_check_all_makes_one_call_and_splits_usage(sample_video: Path) -> None:
     assert sum(r.usage.calls for r in results) == 1.0
     assert sum(r.usage.latency_s for r in results) == 8.0
     assert sum(r.usage.prompt_tokens for r in results) == 400
+
+
+def test_v3_prompt_includes_hint_only_when_present() -> None:
+    from sop_video_agent.check import render_prompt
+
+    with_hint = Rule(id="R1", title="t", question="q?", labels=["x"], hint="count the crates")
+    assert "count the crates" in render_prompt("v3", with_hint, fps=1.0)
+    assert "Hint" not in render_prompt("v3", RULE, fps=1.0)
+
+
+def test_ask_all_prompt_lists_hints(sample_video: Path) -> None:
+    from sop_video_agent.check import check_all
+
+    rules = [Rule(id="R1", title="w", question="walkway?", labels=["x"], hint="green lane")]
+    vlm = MultiVLM()
+    check_all(vlm, rules, sample_video, fps=1.0, max_frames=2)
+    assert "green lane" in vlm.prompts[0]

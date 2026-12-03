@@ -9,6 +9,7 @@ class Rule(BaseModel):
     title: str
     question: str
     labels: list[str]
+    hint: str = ""
 
 
 def load_rules(path: Path) -> list[Rule]:
