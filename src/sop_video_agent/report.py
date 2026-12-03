@@ -31,7 +31,7 @@ def render_report(run: RunResult, boot_n: int = 1000) -> str:
         f"# Run {run.run_id}",
         "",
         f"- model: `{cfg.model}`, prompt `{cfg.prompt_version}`, fps {cfg.fps}, "
-        f"max frames {cfg.max_frames}, split `{cfg.split}`, seed {seed}, "
+        f"max frames {cfg.max_frames}, max side {cfg.max_side}, split `{cfg.split}`, seed {seed}, "
         f"workers {cfg.workers}, ask {cfg.ask}",
         f"- clips: {len(run.clips)}",
         "",
