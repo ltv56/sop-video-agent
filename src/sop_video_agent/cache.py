@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+import threading
 from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
@@ -15,19 +16,22 @@ class ReplayMiss(KeyError):
 class VLMCache:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(path)
+        self._db = sqlite3.connect(path, check_same_thread=False)
+        self._lock = threading.Lock()
         self._db.execute("CREATE TABLE IF NOT EXISTS calls (key TEXT PRIMARY KEY, response TEXT)")
 
     def get(self, key: str) -> VLMResponse | None:
-        row = self._db.execute("SELECT response FROM calls WHERE key = ?", (key,)).fetchone()
+        with self._lock:
+            row = self._db.execute("SELECT response FROM calls WHERE key = ?", (key,)).fetchone()
         return VLMResponse(**json.loads(row[0])) if row else None
 
     def put(self, key: str, response: VLMResponse) -> None:
-        self._db.execute(
-            "INSERT OR REPLACE INTO calls (key, response) VALUES (?, ?)",
-            (key, json.dumps(asdict(response))),
-        )
-        self._db.commit()
+        with self._lock:
+            self._db.execute(
+                "INSERT OR REPLACE INTO calls (key, response) VALUES (?, ?)",
+                (key, json.dumps(asdict(response))),
+            )
+            self._db.commit()
 
 
 def cache_key(model: str, params: dict[str, object], prompt: str, images: Images) -> str:
