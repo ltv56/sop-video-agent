@@ -27,9 +27,11 @@ class VLMClient(Protocol):
     def ask(self, images: Images, prompt: str) -> VLMResponse: ...
 
 
-def to_data_url(image: npt.NDArray[np.uint8], quality: int = 85) -> str:
+def to_data_url(image: npt.NDArray[np.uint8], quality: int = 85, max_side: int = 640) -> str:
+    img = Image.fromarray(image)
+    img.thumbnail((max_side, max_side))
     buf = io.BytesIO()
-    Image.fromarray(image).save(buf, format="JPEG", quality=quality)
+    img.save(buf, format="JPEG", quality=quality)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
@@ -45,7 +47,7 @@ class OpenAICompatClient:
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.model = model
-        self.params = {"max_tokens": max_tokens, "temperature": temperature}
+        self.params: dict[str, object] = {"max_tokens": max_tokens, "temperature": temperature}
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._http = httpx.Client(
             base_url=base_url, headers=headers, timeout=timeout, transport=transport
