@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from sop_video_agent.behaviours import ClipLabel
-from sop_video_agent.check import CheckResult, Usage, Verdict, check_rule
+from sop_video_agent.check import CheckResult, Usage, Verdict, check_all, check_rule
 from sop_video_agent.eval import Prediction
 from sop_video_agent.ingest import probe
 from sop_video_agent.rules import Rule
@@ -24,6 +24,7 @@ class RunConfig:
     prompt_version: str = PROMPT_VERSION
     frame_strategy: str = "even"
     workers: int = 1
+    ask: str = "per-rule"
     seed: int = 0
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0
@@ -62,10 +63,13 @@ def run_pipeline(
     def one(label: ClipLabel) -> ClipRun:
         nonlocal done
         video = root / label.path
-        results = [
-            check_rule(vlm, rule, video, config.fps, config.max_frames, config.prompt_version)
-            for rule in rules
-        ]
+        if config.ask == "all":
+            results = check_all(vlm, rules, video, config.fps, config.max_frames)
+        else:
+            results = [
+                check_rule(vlm, rule, video, config.fps, config.max_frames, config.prompt_version)
+                for rule in rules
+            ]
         run = ClipRun(label, probe(video).duration_s, results)
         done += 1
         if on_clip:

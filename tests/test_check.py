@@ -81,3 +81,52 @@ def test_check_rule_uses_requested_prompt_version(sample_video: Path) -> None:
     vlm = FakeVLM()
     check_rule(vlm, RULE, sample_video, fps=1.0, max_frames=2, prompt_version="v2")
     assert "unsure" in vlm.prompts[0].lower()
+
+
+RULES2 = [
+    Rule(id="R1", title="walkway", question="walkway?", labels=["x"]),
+    Rule(id="R4", title="overload", question="overload?", labels=["y"]),
+]
+
+
+def test_parse_multi_returns_one_verdict_per_rule() -> None:
+    from sop_video_agent.check import parse_multi
+
+    text = (
+        '<think>x</think>```json\n{"R1": {"explanation": "a", "violation": false},'
+        ' "R4": {"explanation": "b", "violation": true, "start_s": 1, "end_s": 2}}\n```'
+    )
+    out = parse_multi(text, ["R1", "R4"])
+    assert out["R1"].violation is False
+    assert out["R4"] == Verdict(True, 1.0, 2.0, "b", parse_error=False)
+
+
+def test_parse_multi_flags_missing_rules() -> None:
+    from sop_video_agent.check import parse_multi
+
+    out = parse_multi('{"R1": {"violation": true, "explanation": "a"}}', ["R1", "R4"])
+    assert out["R1"].violation is True
+    assert out["R4"].parse_error and not out["R4"].violation
+    assert all(v.parse_error for v in parse_multi("nope", ["R1"]).values())
+
+
+class MultiVLM(FakeVLM):
+    def ask(self, images: list[np.ndarray], prompt: str) -> VLMResponse:
+        self.prompts.append(prompt)
+        self.n_images.append(len(images))
+        body = '{"R1": {"violation": false, "explanation": ""}, "R4": {"violation": true}}'
+        return VLMResponse(body, 400, 40, 8.0)
+
+
+def test_check_all_makes_one_call_and_splits_usage(sample_video: Path) -> None:
+    from sop_video_agent.check import check_all
+
+    vlm = MultiVLM()
+    results = check_all(vlm, RULES2, sample_video, fps=1.0, max_frames=4)
+    assert len(vlm.prompts) == 1
+    assert "walkway?" in vlm.prompts[0] and "overload?" in vlm.prompts[0]
+    assert [r.rule_id for r in results] == ["R1", "R4"]
+    assert [r.verdict.violation for r in results] == [False, True]
+    assert sum(r.usage.calls for r in results) == 1.0
+    assert sum(r.usage.latency_s for r in results) == 8.0
+    assert sum(r.usage.prompt_tokens for r in results) == 400
