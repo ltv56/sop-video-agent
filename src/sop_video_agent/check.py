@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from sop_video_agent.ingest import sample_frames
+from sop_video_agent.ingest import pick_evenly, sample_frames
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import VLMClient
 
@@ -62,7 +62,7 @@ def _num(value: object) -> float | None:
 
 
 def check_rule(vlm: VLMClient, rule: Rule, video: Path, fps: float, max_frames: int) -> CheckResult:
-    frames = sample_frames(video, fps=fps)[:max_frames]
+    frames = pick_evenly(sample_frames(video, fps=fps), max_frames)
     prompt = PROMPT.format(fps=fps, title=rule.title, question=rule.question)
     res = vlm.ask([f.image for f in frames], prompt)
     return CheckResult(
