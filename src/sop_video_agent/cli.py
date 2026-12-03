@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--limit", type=int, default=0)
     run.add_argument("--fps", type=float, default=1.0)
     run.add_argument("--workers", type=int, default=1)
+    run.add_argument("--ask", choices=["per-rule", "all"], default="per-rule")
     run.add_argument("--prompt", default="v1", choices=["v1", "v2"])
     run.add_argument("--max-frames", type=int, default=8)
     run.add_argument("--mode", choices=["record", "replay"], default="record")
