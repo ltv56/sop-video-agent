@@ -1,0 +1,96 @@
+import json
+from pathlib import Path
+
+import httpx
+import numpy as np
+import pytest
+
+from sop_video_agent.cache import CachedVLM, ReplayMiss, VLMCache
+from sop_video_agent.vlm import OpenAICompatClient, VLMResponse
+
+IMG = np.zeros((8, 8, 3), np.uint8)
+
+
+class CountingVLM:
+    model = "fake"
+    params: dict[str, object] = {"temperature": 0.0}
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def ask(self, images: list[np.ndarray], prompt: str) -> VLMResponse:
+        self.calls += 1
+        return VLMResponse(
+            text=f"answer {self.calls}", prompt_tokens=10, completion_tokens=2, latency_s=0.5
+        )
+
+
+def test_record_calls_once_per_key(tmp_path: Path) -> None:
+    inner = CountingVLM()
+    vlm = CachedVLM(inner, VLMCache(tmp_path / "c.sqlite"), mode="record")
+    first = vlm.ask([IMG], "q")
+    second = vlm.ask([IMG], "q")
+    assert inner.calls == 1
+    assert first == second
+    vlm.ask([IMG], "other")
+    assert inner.calls == 2
+
+
+def test_replay_returns_recorded_and_never_calls(tmp_path: Path) -> None:
+    path = tmp_path / "c.sqlite"
+    CachedVLM(CountingVLM(), VLMCache(path), mode="record").ask([IMG], "q")
+    inner = CountingVLM()
+    replay = CachedVLM(inner, VLMCache(path), mode="replay")
+    assert replay.ask([IMG], "q").text == "answer 1"
+    assert inner.calls == 0
+    with pytest.raises(ReplayMiss):
+        replay.ask([IMG], "never seen")
+
+
+def test_key_depends_on_params(tmp_path: Path) -> None:
+    a, b = CountingVLM(), CountingVLM()
+    b.params = {"temperature": 1.0}
+    cache = VLMCache(tmp_path / "c.sqlite")
+    CachedVLM(a, cache, mode="record").ask([IMG], "q")
+    CachedVLM(b, cache, mode="record").ask([IMG], "q")
+    assert (a.calls, b.calls) == (1, 1)
+
+
+def test_key_depends_on_image_content(tmp_path: Path) -> None:
+    inner = CountingVLM()
+    vlm = CachedVLM(inner, VLMCache(tmp_path / "c.sqlite"), mode="record")
+    vlm.ask([IMG], "q")
+    vlm.ask([IMG + 1], "q")
+    assert inner.calls == 2
+
+
+def test_openai_compat_client_parses_response() -> None:
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "yes, at 3s"}}],
+                "usage": {"prompt_tokens": 120, "completion_tokens": 7},
+            },
+        )
+
+    client = OpenAICompatClient(
+        base_url="http://x/v1",
+        model="m",
+        api_key="k",
+        transport=httpx.MockTransport(handler),
+    )
+    res = client.ask([IMG, IMG], "is there a violation?")
+    assert res.text == "yes, at 3s"
+    assert (res.prompt_tokens, res.completion_tokens) == (120, 7)
+    assert res.latency_s >= 0
+    body = seen["body"]
+    assert isinstance(body, dict)
+    content = body["messages"][0]["content"]
+    assert [c["type"] for c in content] == ["image_url", "image_url", "text"]
+    assert content[0]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+    assert seen["auth"] == "Bearer k"

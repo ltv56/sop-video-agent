@@ -1,12 +1,18 @@
 import argparse
 import json
+import os
 from pathlib import Path
 
 from sop_video_agent import behaviours
+from sop_video_agent.cache import CachedVLM, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
+from sop_video_agent.pipeline import RunConfig, load_run, run_pipeline, save_run
 from sop_video_agent.recall import Query, recall_at_k
+from sop_video_agent.report import render_report
+from sop_video_agent.rules import load_rules
+from sop_video_agent.vlm import OpenAICompatClient
 
 DEFAULT_ROOT = Path("data/behaviours")
 
@@ -30,6 +36,25 @@ def main(argv: list[str] | None = None) -> None:
     recall.add_argument("--queries", type=Path, default=Path("eval/queries.json"))
     recall.add_argument("-k", type=int, default=5)
 
+    run = sub.add_parser("run", help="check every rule on every clip with a VLM")
+    run.add_argument("--model", required=True)
+    run.add_argument("--base-url", default="http://localhost:11434/v1")
+    run.add_argument("--api-key-env", default="")
+    run.add_argument("--split", choices=["train", "test"], default="test")
+    run.add_argument("--limit", type=int, default=0)
+    run.add_argument("--fps", type=float, default=1.0)
+    run.add_argument("--max-frames", type=int, default=8)
+    run.add_argument("--mode", choices=["record", "replay"], default="record")
+    run.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
+    run.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
+    run.add_argument("--out", type=Path, default=Path("runs"))
+    run.add_argument("--price-in", type=float, default=0.0)
+    run.add_argument("--price-out", type=float, default=0.0)
+
+    report = sub.add_parser("report", help="render a markdown report from a saved run")
+    report.add_argument("run_file", type=Path)
+    report.add_argument("--out", type=Path, default=Path("reports"))
+
     args = parser.parse_args(argv)
     root: Path = args.root
     index_path = root / "index.npz"
@@ -42,6 +67,43 @@ def main(argv: list[str] | None = None) -> None:
         built = build_index(root, labels, OpenClipEmbedder(), fps=args.fps)
         built.save(index_path)
         print(f"indexed {len(labels)} clips")
+    elif args.command == "run":
+        labels = [
+            lab
+            for lab in behaviours.read_manifest(root / "manifest.jsonl")
+            if lab.split == args.split
+        ]
+        if args.limit:
+            labels = labels[: args.limit]
+        client = OpenAICompatClient(
+            args.base_url, args.model, api_key=os.environ.get(args.api_key_env, "")
+        )
+        vlm = CachedVLM(client, VLMCache(args.cache), args.mode)
+        config = RunConfig(
+            model=args.model,
+            fps=args.fps,
+            max_frames=args.max_frames,
+            split=args.split,
+            price_in_per_m=args.price_in,
+            price_out_per_m=args.price_out,
+        )
+        result = run_pipeline(
+            labels,
+            load_rules(args.rules),
+            vlm,
+            root,
+            config,
+            on_clip=lambda i, n: print(f"{i}/{n}", flush=True),
+        )
+        path = args.out / f"{result.run_id}.json"
+        save_run(result, path)
+        print(f"saved {path} (mode={args.mode})")
+    elif args.command == "report":
+        text = render_report(load_run(args.run_file))
+        args.out.mkdir(parents=True, exist_ok=True)
+        target = args.out / f"{args.run_file.stem}.md"
+        target.write_text(text, encoding="utf-8")
+        print(text)
     elif args.command == "eval-search":
         labels = behaviours.read_manifest(root / "manifest.jsonl")
         queries = [Query(**q) for q in json.loads(args.queries.read_text(encoding="utf-8"))]
