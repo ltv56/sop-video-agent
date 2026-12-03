@@ -56,3 +56,28 @@ def test_check_rule_samples_frames_and_uses_question(sample_video: Path) -> None
     assert vlm.n_images == [4]
     assert "Is a forklift overloaded?" in vlm.prompts[0]
     assert result.usage.prompt_tokens == 100
+
+
+def test_prompt_versions_differ_and_include_the_question() -> None:
+    from sop_video_agent.check import render_prompt
+
+    v1 = render_prompt("v1", RULE, fps=1.0)
+    v2 = render_prompt("v2", RULE, fps=1.0)
+    assert v1 != v2
+    assert "Is a forklift overloaded?" in v1 and "Is a forklift overloaded?" in v2
+    assert "unsure" in v2.lower()
+
+
+def test_unknown_prompt_version_is_rejected() -> None:
+    import pytest
+
+    from sop_video_agent.check import render_prompt
+
+    with pytest.raises(KeyError):
+        render_prompt("v99", RULE, fps=1.0)
+
+
+def test_check_rule_uses_requested_prompt_version(sample_video: Path) -> None:
+    vlm = FakeVLM()
+    check_rule(vlm, RULE, sample_video, fps=1.0, max_frames=2, prompt_version="v2")
+    assert "unsure" in vlm.prompts[0].lower()
