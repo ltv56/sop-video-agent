@@ -58,7 +58,10 @@ def run_pipeline(
     clips = []
     for i, label in enumerate(labels):
         video = root / label.path
-        results = [check_rule(vlm, rule, video, config.fps, config.max_frames) for rule in rules]
+        results = [
+            check_rule(vlm, rule, video, config.fps, config.max_frames, config.prompt_version)
+            for rule in rules
+        ]
         clips.append(ClipRun(label, probe(video).duration_s, results))
         if on_clip:
             on_clip(i + 1, len(labels))
