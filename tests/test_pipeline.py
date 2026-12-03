@@ -89,3 +89,31 @@ def test_old_run_files_load_as_first_frames(tmp_path: Path) -> None:
     path.write_text(json.dumps(data))
     assert load_run(path).config.frame_strategy == "first"
     assert "frame_strategy" in asdict(load_run(path).config)
+
+
+def test_parallel_run_matches_sequential_and_keeps_order(sample_video: Path) -> None:
+    cfg1 = RunConfig(model="fake", fps=1.0, max_frames=3, split="test", workers=1)
+    cfg4 = RunConfig(model="fake", fps=1.0, max_frames=3, split="test", workers=4)
+    many = [
+        ClipLabel(f"c{i}", sample_video.name, "test", "Safe Carrying", "R4", False)
+        for i in range(8)
+    ]
+    seq = run_pipeline(many, RULES, RuleAwareVLM(), sample_video.parent, cfg1)
+    par = run_pipeline(many, RULES, RuleAwareVLM(), sample_video.parent, cfg4)
+    assert [c.label.clip_id for c in par.clips] == [f"c{i}" for i in range(8)]
+    assert [[r.verdict for r in c.results] for c in seq.clips] == [
+        [r.verdict for r in c.results] for c in par.clips
+    ]
+
+
+def test_cache_is_safe_under_threads(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    cache = VLMCache(tmp_path / "c.sqlite")
+    vlm = CachedVLM(RuleAwareVLM(), cache, mode="record")
+    img = np.zeros((4, 4, 3), np.uint8)
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda i: vlm.ask([img], f"q{i}"), range(40)))
+    assert CachedVLM(RuleAwareVLM(), VLMCache(tmp_path / "c.sqlite"), mode="replay").ask(
+        [img], "q39"
+    )
