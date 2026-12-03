@@ -1,6 +1,7 @@
 import hashlib
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -22,6 +23,7 @@ class RunConfig:
     split: str
     prompt_version: str = PROMPT_VERSION
     frame_strategy: str = "even"
+    workers: int = 1
     seed: int = 0
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0
@@ -55,16 +57,23 @@ def run_pipeline(
     config: RunConfig,
     on_clip: Callable[[int, int], None] | None = None,
 ) -> RunResult:
-    clips = []
-    for i, label in enumerate(labels):
+    done = 0
+
+    def one(label: ClipLabel) -> ClipRun:
+        nonlocal done
         video = root / label.path
         results = [
             check_rule(vlm, rule, video, config.fps, config.max_frames, config.prompt_version)
             for rule in rules
         ]
-        clips.append(ClipRun(label, probe(video).duration_s, results))
+        run = ClipRun(label, probe(video).duration_s, results)
+        done += 1
         if on_clip:
-            on_clip(i + 1, len(labels))
+            on_clip(done, len(labels))
+        return run
+
+    with ThreadPoolExecutor(max(1, config.workers)) as pool:
+        clips = list(pool.map(one, labels))
     return RunResult(config, clips)
 
 
