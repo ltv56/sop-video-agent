@@ -134,4 +134,5 @@ def test_ask_all_uses_one_call_per_clip(sample_video: Path) -> None:
     assert vlm.calls == 2
     by = {(p.clip_id, p.rule_id): p for p in to_predictions(run)}
     assert by[("u", "R4")].flagged and not by[("u", "R1")].flagged
-    assert "ask all" in render_report(run, boot_n=50)
+    report = render_report(run, boot_n=50)
+    assert "ask all" in report and "max side 640" in report
