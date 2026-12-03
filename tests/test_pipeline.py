@@ -117,3 +117,21 @@ def test_cache_is_safe_under_threads(tmp_path: Path) -> None:
     assert CachedVLM(RuleAwareVLM(), VLMCache(tmp_path / "c.sqlite"), mode="replay").ask(
         [img], "q39"
     )
+
+
+def test_ask_all_uses_one_call_per_clip(sample_video: Path) -> None:
+    class AllVLM(RuleAwareVLM):
+        def ask(self, images: list[np.ndarray], prompt: str) -> VLMResponse:
+            self.calls += 1
+            body = json.dumps(
+                {r.id: {"violation": r.id == "R4", "explanation": "x"} for r in RULES}
+            )
+            return VLMResponse(body, 80, 8, 2.0)
+
+    vlm = AllVLM()
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test", ask="all")
+    run = run_pipeline(labels(sample_video), RULES, vlm, sample_video.parent, config)
+    assert vlm.calls == 2
+    by = {(p.clip_id, p.rule_id): p for p in to_predictions(run)}
+    assert by[("u", "R4")].flagged and not by[("u", "R1")].flagged
+    assert "ask all" in render_report(run, boot_n=50)

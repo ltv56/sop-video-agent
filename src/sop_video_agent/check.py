@@ -30,6 +30,19 @@ PROMPT_V2 = "\n".join(
     ]
 )
 
+PROMPT_ALL = "\n".join(
+    [
+        "You are a careful safety inspector reviewing frames from a factory camera clip, "
+        "sampled in time order at {fps} fps.",
+        "Check each rule below independently. Most clips are normal. Answer true only if the "
+        "violation is clearly visible in at least two frames. If you are unsure, answer false.",
+        "{rules}",
+        "Answer with a single JSON object and nothing else, with one entry per rule id:",
+        '{{"<rule id>": {{"explanation": "one sentence on what is visible", '
+        '"violation": true or false, "start_s": seconds or null, "end_s": seconds or null}}}}',
+    ]
+)
+
 PROMPTS = {"v1": PROMPT_V1, "v2": PROMPT_V2}
 
 
@@ -51,6 +64,7 @@ class Usage:
     prompt_tokens: int
     completion_tokens: int
     latency_s: float
+    calls: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -100,3 +114,43 @@ def check_rule(
         usage=Usage(res.prompt_tokens, res.completion_tokens, res.latency_s),
         raw=res.text,
     )
+
+
+def parse_multi(text: str, rule_ids: list[str]) -> dict[str, Verdict]:
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+    data: object = None
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        try:
+            data = json.loads(text[start : end + 1])
+        except json.JSONDecodeError:
+            data = None
+    out: dict[str, Verdict] = {}
+    for rid in rule_ids:
+        entry = data.get(rid) if isinstance(data, dict) else None
+        if isinstance(entry, dict) and isinstance(entry.get("violation"), bool):
+            out[rid] = Verdict(
+                violation=entry["violation"],
+                start_s=_num(entry.get("start_s")),
+                end_s=_num(entry.get("end_s")),
+                explanation=str(entry.get("explanation", "")),
+                parse_error=False,
+            )
+        else:
+            out[rid] = Verdict(False, None, None, "", parse_error=True)
+    return out
+
+
+def check_all(
+    vlm: VLMClient, rules: list[Rule], video: Path, fps: float, max_frames: int
+) -> list[CheckResult]:
+    frames = pick_evenly(sample_frames(video, fps=fps), max_frames)
+    listing = "\n".join(f"- {r.id} ({r.title}): {r.question}" for r in rules)
+    prompt = PROMPT_ALL.format(fps=fps, rules=listing)
+    res = vlm.ask([f.image for f in frames], prompt)
+    verdicts = parse_multi(res.text, [r.id for r in rules])
+    n = len(rules)
+    usage = Usage(
+        res.prompt_tokens // n, res.completion_tokens // n, res.latency_s / n, calls=1 / n
+    )
+    return [CheckResult(r.id, verdicts[r.id], usage, res.text) for r in rules]
