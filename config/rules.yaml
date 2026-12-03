@@ -1,0 +1,21 @@
+rules:
+  - id: R1
+    title: Stay inside the safe walkway
+    question: >-
+      Is any worker walking outside the designated safe walkway boundaries?
+    labels: ["Safe Walkway Violation"]
+  - id: R2
+    title: No equipment intervention without authorization
+    question: >-
+      Is any worker intervening on equipment without proper safety gear or authorization?
+    labels: ["Unauthorized Intervention"]
+  - id: R3
+    title: Close electrical panel covers after intervention
+    question: >-
+      Is a machine or electrical panel cover left open after an intervention?
+    labels: ["Opened Panel Cover"]
+  - id: R4
+    title: No forklift overload
+    question: >-
+      Is a forklift carrying three or more blocks?
+    labels: ["Carrying Overload with Forklift"]
