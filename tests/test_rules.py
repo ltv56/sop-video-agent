@@ -28,3 +28,15 @@ def test_duplicate_ids_rejected(tmp_path: Path) -> None:
 def test_rule_requires_question() -> None:
     with pytest.raises(ValidationError):
         Rule(id="R9", title="t", labels=["x"])  # type: ignore[call-arg]
+
+
+def test_hints_are_optional_and_loaded(tmp_path: Path) -> None:
+    path = tmp_path / "rules.yaml"
+    path.write_text(
+        "rules:\n"
+        "  - {id: R1, title: a, question: q, labels: [x], hint: look at the floor}\n"
+        "  - {id: R2, title: b, question: q, labels: [y]}\n"
+    )
+    r1, r2 = load_rules(path)
+    assert r1.hint == "look at the floor"
+    assert r2.hint == ""
