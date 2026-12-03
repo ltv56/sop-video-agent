@@ -21,6 +21,7 @@ class RunConfig:
     max_frames: int
     split: str
     prompt_version: str = PROMPT_VERSION
+    frame_strategy: str = "even"
     seed: int = 0
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0
@@ -101,4 +102,5 @@ def load_run(path: Path) -> RunResult:
         )
         for c in data["clips"]
     ]
-    return RunResult(RunConfig(**data["config"]), clips)
+    config = {"frame_strategy": "first", **data["config"]}
+    return RunResult(RunConfig(**config), clips)
