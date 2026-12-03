@@ -67,3 +67,25 @@ def test_replay_reproduces_the_same_report(sample_video: Path, tmp_path: Path) -
     assert inner.calls == 0
     assert first == second
     assert "| R4 |" in first
+
+
+def test_run_id_changes_with_frame_strategy() -> None:
+    a = RunConfig(model="m", fps=1.0, max_frames=8, split="train")
+    b = RunConfig(model="m", fps=1.0, max_frames=8, split="train", frame_strategy="first")
+    assert a.digest() != b.digest()
+
+
+def test_old_run_files_load_as_first_frames(tmp_path: Path) -> None:
+    from dataclasses import asdict
+
+    from sop_video_agent.pipeline import RunResult, load_run, save_run
+
+    path = tmp_path / "run.json"
+    save_run(RunResult(RunConfig(model="m", fps=1.0, max_frames=8, split="test"), []), path)
+    import json
+
+    data = json.loads(path.read_text())
+    del data["config"]["frame_strategy"]
+    path.write_text(json.dumps(data))
+    assert load_run(path).config.frame_strategy == "first"
+    assert "frame_strategy" in asdict(load_run(path).config)
