@@ -1,4 +1,5 @@
 import json
+import random
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -53,7 +54,24 @@ def read_manifest(path: Path) -> list[ClipLabel]:
         return [ClipLabel(**json.loads(line)) for line in f if line.strip()]
 
 
-def fetch(root: Path, split: str) -> list[ClipLabel]:
+def stratified_sample(labels: list[ClipLabel], per_label: int, seed: int) -> list[ClipLabel]:
+    rng = random.Random(seed)
+    by_label: dict[str, list[ClipLabel]] = {}
+    for lab in sorted(labels, key=lambda x: x.clip_id):
+        by_label.setdefault(lab.label, []).append(lab)
+    picked: list[ClipLabel] = []
+    for group in by_label.values():
+        picked += rng.sample(group, min(per_label, len(group)))
+    return picked
+
+
+def merge_manifest(labels: list[ClipLabel], path: Path) -> None:
+    existing = {lab.clip_id: lab for lab in read_manifest(path)} if path.exists() else {}
+    existing.update({lab.clip_id: lab for lab in labels})
+    write_manifest(sorted(existing.values(), key=lambda x: x.clip_id), path)
+
+
+def fetch(root: Path, split: str, per_label: int = 0, seed: int = 0) -> list[ClipLabel]:
     from huggingface_hub import hf_hub_download
 
     samples_file = hf_hub_download(REPO_ID, "samples.json", repo_type="dataset", local_dir=root)
@@ -61,7 +79,9 @@ def fetch(root: Path, split: str) -> list[ClipLabel]:
         samples = json.load(f)["samples"]
     labels = [label_from_sample(s) for s in samples]
     selected = [lab for lab in labels if split in ("all", lab.split)]
+    if per_label:
+        selected = stratified_sample(selected, per_label, seed)
     for lab in selected:
         hf_hub_download(REPO_ID, lab.path, repo_type="dataset", local_dir=root)
-    write_manifest(selected, root / "manifest.jsonl")
+    merge_manifest(selected, root / "manifest.jsonl")
     return selected
