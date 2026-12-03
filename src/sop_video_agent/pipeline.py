@@ -1,0 +1,104 @@
+import hashlib
+import json
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from sop_video_agent.behaviours import ClipLabel
+from sop_video_agent.check import CheckResult, Usage, Verdict, check_rule
+from sop_video_agent.eval import Prediction
+from sop_video_agent.ingest import probe
+from sop_video_agent.rules import Rule
+from sop_video_agent.vlm import VLMClient
+
+PROMPT_VERSION = "v1"
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    model: str
+    fps: float
+    max_frames: int
+    split: str
+    prompt_version: str = PROMPT_VERSION
+    seed: int = 0
+    price_in_per_m: float = 0.0
+    price_out_per_m: float = 0.0
+
+    def digest(self) -> str:
+        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()[:12]
+
+
+@dataclass(frozen=True)
+class ClipRun:
+    label: ClipLabel
+    duration_s: float
+    results: list[CheckResult] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class RunResult:
+    config: RunConfig
+    clips: list[ClipRun]
+
+    @property
+    def run_id(self) -> str:
+        return self.config.digest()
+
+
+def run_pipeline(
+    labels: list[ClipLabel],
+    rules: list[Rule],
+    vlm: VLMClient,
+    root: Path,
+    config: RunConfig,
+    on_clip: Callable[[int, int], None] | None = None,
+) -> RunResult:
+    clips = []
+    for i, label in enumerate(labels):
+        video = root / label.path
+        results = [check_rule(vlm, rule, video, config.fps, config.max_frames) for rule in rules]
+        clips.append(ClipRun(label, probe(video).duration_s, results))
+        if on_clip:
+            on_clip(i + 1, len(labels))
+    return RunResult(config, clips)
+
+
+def to_predictions(run: RunResult) -> list[Prediction]:
+    return [
+        Prediction(
+            clip_id=clip.label.clip_id,
+            rule_id=res.rule_id,
+            truth=clip.label.violation and clip.label.rule == res.rule_id,
+            flagged=res.verdict.violation,
+            clip_has_violation=clip.label.violation,
+        )
+        for clip in run.clips
+        for res in clip.results
+    ]
+
+
+def save_run(run: RunResult, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(asdict(run), indent=1), encoding="utf-8")
+
+
+def load_run(path: Path) -> RunResult:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    clips = [
+        ClipRun(
+            label=ClipLabel(**c["label"]),
+            duration_s=c["duration_s"],
+            results=[
+                CheckResult(
+                    rule_id=r["rule_id"],
+                    verdict=Verdict(**r["verdict"]),
+                    usage=Usage(**r["usage"]),
+                    raw=r["raw"],
+                )
+                for r in c["results"]
+            ],
+        )
+        for c in data["clips"]
+    ]
+    return RunResult(RunConfig(**data["config"]), clips)

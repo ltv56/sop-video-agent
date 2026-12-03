@@ -1,0 +1,69 @@
+import json
+from pathlib import Path
+
+import numpy as np
+
+from sop_video_agent.behaviours import ClipLabel
+from sop_video_agent.cache import CachedVLM, VLMCache
+from sop_video_agent.pipeline import RunConfig, run_pipeline, to_predictions
+from sop_video_agent.report import render_report
+from sop_video_agent.rules import Rule
+from sop_video_agent.vlm import VLMResponse
+
+RULES = [
+    Rule(id="R1", title="walkway", question="walkway?", labels=["Safe Walkway Violation"]),
+    Rule(
+        id="R4", title="overload", question="overload?", labels=["Carrying Overload with Forklift"]
+    ),
+]
+
+
+class RuleAwareVLM:
+    model = "fake"
+    params: dict[str, object] = {}
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def ask(self, images: list[np.ndarray], prompt: str) -> VLMResponse:
+        self.calls += 1
+        flagged = "overload?" in prompt
+        verdict = json.dumps({"violation": flagged, "start_s": 1, "end_s": 2, "explanation": "x"})
+        return VLMResponse(verdict, 50, 5, 0.1 * self.calls)
+
+
+def labels(video: Path) -> list[ClipLabel]:
+    name = video.name
+    return [
+        ClipLabel("u", name, "test", "Carrying Overload with Forklift", "R4", True),
+        ClipLabel("s", name, "test", "Safe Carrying", "R4", False),
+    ]
+
+
+def test_predictions_follow_labels_and_flags(sample_video: Path) -> None:
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
+    run = run_pipeline(labels(sample_video), RULES, RuleAwareVLM(), sample_video.parent, config)
+    preds = to_predictions(run)
+    assert len(preds) == 4
+    by = {(p.clip_id, p.rule_id): p for p in preds}
+    assert by[("u", "R4")].truth and by[("u", "R4")].flagged
+    assert not by[("u", "R1")].truth
+    assert not by[("s", "R4")].truth and by[("s", "R4")].flagged
+
+
+def test_replay_reproduces_the_same_report(sample_video: Path, tmp_path: Path) -> None:
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
+    cache_path = tmp_path / "c.sqlite"
+    first_vlm = CachedVLM(RuleAwareVLM(), VLMCache(cache_path), mode="record")
+    first = render_report(
+        run_pipeline(labels(sample_video), RULES, first_vlm, sample_video.parent, config)
+    )
+
+    inner = RuleAwareVLM()
+    replay_vlm = CachedVLM(inner, VLMCache(cache_path), mode="replay")
+    second = render_report(
+        run_pipeline(labels(sample_video), RULES, replay_vlm, sample_video.parent, config)
+    )
+    assert inner.calls == 0
+    assert first == second
+    assert "| R4 |" in first
