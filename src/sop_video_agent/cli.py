@@ -24,6 +24,8 @@ def main(argv: list[str] | None = None) -> None:
 
     fetch = sub.add_parser("fetch", help="download the Safe and Unsafe Behaviours dataset")
     fetch.add_argument("--split", choices=["train", "test", "all"], default="test")
+    fetch.add_argument("--per-label", type=int, default=0, help="cap clips per class (0 = all)")
+    fetch.add_argument("--seed", type=int, default=0)
 
     index = sub.add_parser("index", help="embed downloaded clips")
     index.add_argument("--fps", type=float, default=1.0)
@@ -60,7 +62,7 @@ def main(argv: list[str] | None = None) -> None:
     index_path = root / "index.npz"
 
     if args.command == "fetch":
-        labels = behaviours.fetch(root, args.split)
+        labels = behaviours.fetch(root, args.split, args.per_label, args.seed)
         print(f"downloaded {len(labels)} clips to {root}")
     elif args.command == "index":
         labels = behaviours.read_manifest(root / "manifest.jsonl")
