@@ -25,6 +25,7 @@ class RunConfig:
     frame_strategy: str = "even"
     workers: int = 1
     ask: str = "per-rule"
+    max_side: int = 640
     seed: int = 0
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0

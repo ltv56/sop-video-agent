@@ -4,18 +4,26 @@ rules:
     question: >-
       Is any worker walking outside the designated safe walkway boundaries?
     labels: ["Safe Walkway Violation"]
+    hint: >-
+      The safe walkway is the floor lane painted green with yellow edge lines. A violation is a person walking or standing on the grey floor outside that lane.
   - id: R2
     title: No equipment intervention without authorization
     question: >-
       Is any worker intervening on equipment without proper safety gear or authorization?
     labels: ["Unauthorized Intervention"]
+    hint: >-
+      Authorized workers wear a yellow high-visibility vest when they work on a machine or its electrical cabinet. A violation is a person working on a machine or cabinet without such a vest.
   - id: R3
     title: Close electrical panel covers after intervention
     question: >-
       Is a machine or electrical panel cover left open after an intervention?
     labels: ["Opened Panel Cover"]
+    hint: >-
+      Look at the electrical cabinet door on the front of the press machine. A violation is the cabinet door left open after someone worked on it.
   - id: R4
     title: No forklift overload
     question: >-
       Is a forklift carrying three or more blocks?
     labels: ["Carrying Overload with Forklift"]
+    hint: >-
+      Count the orange metal crates carried on the forklift. A violation is three or more crates at once; one or two crates is allowed.
