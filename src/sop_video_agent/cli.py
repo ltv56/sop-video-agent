@@ -93,6 +93,10 @@ def main(argv: list[str] | None = None) -> None:
             fps=args.fps,
             max_frames=args.max_frames,
             split=args.split,
+            prompt_version="all" if args.ask == "all" else args.prompt,
+            ask=args.ask,
+            max_side=args.max_side,
+            workers=args.workers,
             price_in_per_m=args.price_in,
             price_out_per_m=args.price_out,
         )
