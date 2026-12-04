@@ -207,3 +207,29 @@ def test_run_id_covers_the_rules_and_the_clips(sample_video: Path) -> None:
     assert len({base.run_id, fewer.run_id, edited.run_id}) == 3
     assert base.config.clip_set != fewer.config.clip_set
     assert base.config.rules != edited.config.rules
+
+
+def test_cached_vlm_counts_model_calls_and_cache_hits(tmp_path: Path) -> None:
+    img = np.zeros((4, 4, 3), np.uint8)
+    vlm = CachedVLM(RuleAwareVLM(), VLMCache(tmp_path / "c.sqlite"), mode="record")
+    for prompt in ["a", "a", "b"]:
+        vlm.ask([img], prompt)
+    assert (vlm.model_calls, vlm.cache_hits) == (2, 1)
+
+
+def test_report_says_where_answers_came_from(sample_video: Path) -> None:
+    from dataclasses import replace
+
+    from sop_video_agent.pipeline import RunMeta
+
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test", workers=2)
+    run = run_pipeline(labels(sample_video), RULES, RuleAwareVLM(), sample_video.parent, config)
+    live = RunMeta(mode="record", model_calls=4, wall_s=2.5, code_version="abc1234")
+    fresh = render_report(replace(run, meta=live), boot_n=20)
+    assert "answers: 4 from the model, 0 from the cache (mode record)" in fresh
+    assert "Throughput: 4.00 s of video per second" in fresh
+    assert "abc1234" in fresh
+
+    replayed = render_report(replace(run, meta=RunMeta(mode="replay", cache_hits=4)), boot_n=20)
+    assert "answers: 0 from the model, 4 from the cache (mode replay)" in replayed
+    assert "Throughput" not in replayed
