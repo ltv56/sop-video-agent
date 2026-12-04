@@ -159,13 +159,22 @@ def compare_metrics(a: RunResult, b: RunResult, boot_n: int = 1000) -> list[Metr
     return out
 
 
+# compare_metrics already requires both runs to cover the same clips.
+CLIP_SELECTION = {"per_label", "clip_set"}
+
+
 def changed_settings(a: RunResult, b: RunResult) -> list[str]:
     ca, cb = asdict(a.config), asdict(b.config)
+    return [
+        f"{k} {ca[k]} → {cb[k]}"
+        for k in sorted(ca)
+        if k not in CLIP_SELECTION and ca[k] != cb[k] and "" not in (ca[k], cb[k])
+    ]
 
-    def show(value: object) -> str:
-        return "not recorded" if value == "" else str(value)
 
-    return [f"{k} {show(ca[k])} → {show(cb[k])}" for k in sorted(ca) if ca[k] != cb[k]]
+def unrecorded_settings(a: RunResult, b: RunResult) -> list[str]:
+    ca, cb = asdict(a.config), asdict(b.config)
+    return [k for k in sorted(ca) if (ca[k] == "") != (cb[k] == "")]
 
 
 def render_comparison(a: RunResult, b: RunResult, boot_n: int = 1000) -> str:
@@ -176,6 +185,11 @@ def render_comparison(a: RunResult, b: RunResult, boot_n: int = 1000) -> str:
         f"- clips: {len(a.clips)}, paired bootstrap over clips "
         f"({boot_n} resamples, seed {a.config.seed})",
         "- changed: " + ("; ".join(changed) if changed else "nothing"),
+        *(
+            [f"- not recorded in one run: {', '.join(unrecorded_settings(a, b))}"]
+            if unrecorded_settings(a, b)
+            else []
+        ),
         "",
         "| Metric | A | B | B − A (95% CI) | Change |",
         "| --- | --- | --- | --- | --- |",
