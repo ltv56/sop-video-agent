@@ -117,3 +117,38 @@ def test_eval_command_publishes_results(tmp_path: Path) -> None:
     readme.write_text("<!-- results:begin -->\n<!-- results:end -->\n", encoding="utf-8")
     cli.main(["eval", "--results", str(results), "--readme", str(readme)])
     assert "[abc](results/abc.md)" in readme.read_text(encoding="utf-8")
+
+
+def test_verify_command_replays_a_saved_run(sample_video: Path, tmp_path: Path) -> None:
+    import httpx
+
+    from sop_video_agent.cache import CachedVLM, VLMCache
+    from sop_video_agent.pipeline import run_pipeline, save_run
+    from sop_video_agent.rules import load_rules
+    from sop_video_agent.vlm import OpenAICompatClient
+
+    rules = tmp_path / "rules.yaml"
+    rules.write_text(
+        "rules:\n  - id: R4\n    title: overload\n    question: overload?\n"
+        "    labels: [Carrying Overload with Forklift]\n",
+        encoding="utf-8",
+    )
+    reply = {"choices": [{"message": {"content": '{"violation": false}'}}], "usage": {}}
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=reply))
+    client = OpenAICompatClient("http://model/v1", "m", max_side=320, transport=transport)
+    vlm = CachedVLM(client, VLMCache(tmp_path / "c.sqlite"), "record")
+    label = ClipLabel("c1", sample_video.name, "train", "Safe Carrying", "R4", False)
+    config = RunConfig(model="m", fps=1.0, max_frames=3, split="train", max_side=320)
+    save_run(
+        run_pipeline([label], load_rules(rules), vlm, sample_video.parent, config),
+        tmp_path / "run.json",
+    )
+    argv = ["--root", str(sample_video.parent), "verify", str(tmp_path / "run.json")]
+    argv += ["--rules", str(rules)]
+
+    cli.main([*argv, "--cache", str(tmp_path / "c.sqlite")])
+    with pytest.raises(SystemExit, match="no cache"):
+        cli.main([*argv, "--cache", str(tmp_path / "missing.sqlite")])
+    VLMCache(tmp_path / "empty.sqlite")
+    with pytest.raises(SystemExit, match="not in the cache"):
+        cli.main([*argv, "--cache", str(tmp_path / "empty.sqlite")])

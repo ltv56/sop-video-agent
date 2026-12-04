@@ -36,10 +36,11 @@ sva run --model Qwen/Qwen2.5-VL-7B-Instruct-AWQ --base-url http://localhost:8000
     --split train --per-label 20 --max-side 1024 --workers 4
 sva report runs/<run_id>.json                # writes runs/<run_id>.md
 sva compare runs/<a>.json runs/<b>.json      # paired bootstrap, B − A
+sva verify runs/<run_id>.json --cache data/vlm_cache.sqlite   # replay, check every answer
 make eval                                    # re-renders results/ and the table below
 ```
 
-A run's id is a hash of its settings, rule set and clip set. The run file stores every model answer, how many answers came from the model and how many from the cache, the git version and timing, so reports can be rebuilt without the model or the videos. Every call goes through a SQLite cache keyed by model, parameters, prompt and frames; `--mode replay` reruns from that cache and stops on the first miss instead of calling the model.
+A run's id is a hash of its settings, rule set and clip set. The run file stores every model answer, how many answers came from the model and how many from the cache, the git version and timing, so reports can be rebuilt without the model or the videos. Every call goes through a SQLite cache keyed by model, parameters, prompt and frames; `--mode replay` reruns from that cache and stops on the first miss instead of calling the model, and `sva verify` replays a saved run on its own clips and lists every answer that differs.
 
 ## Results
 
