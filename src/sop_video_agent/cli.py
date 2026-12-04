@@ -142,6 +142,9 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--per-label", type=int, default=0, help="at most N clips per class (0 = all)")
     run.add_argument("--seed", type=int, default=0, help="seed for --per-label and bootstrap CIs")
     run.add_argument("--limit", type=int, default=0)
+    run.add_argument(
+        "--clip", action="append", default=[], help="run only this clip id (repeatable)"
+    )
     run.add_argument("--fps", type=float, default=1.0)
     run.add_argument("--max-side", type=int, default=640)
     run.add_argument("--workers", type=int, default=1)
@@ -218,6 +221,11 @@ def main(argv: list[str] | None = None) -> None:
         if args.per_label:
             labels = behaviours.stratified_sample(labels, args.per_label, args.seed)
         labels.sort(key=lambda lab: lab.clip_id)
+        if args.clip:
+            missing = sorted(set(args.clip) - {lab.clip_id for lab in labels})
+            if missing:
+                raise SystemExit(f"not among the selected clips: {', '.join(missing)}")
+            labels = [lab for lab in labels if lab.clip_id in set(args.clip)]
         if args.limit:
             labels = labels[: args.limit]
         client = OpenAICompatClient(
