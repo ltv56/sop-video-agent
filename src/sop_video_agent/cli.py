@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sop_video_agent import behaviours
-from sop_video_agent.cache import CachedVLM, VLMCache
+from sop_video_agent.cache import CachedVLM, ReplayMiss, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
@@ -19,6 +19,7 @@ from sop_video_agent.pipeline import (
     resolve_config,
     run_pipeline,
     save_run,
+    verify_run,
 )
 from sop_video_agent.recall import Query, recall_at_k
 from sop_video_agent.report import render_comparison, render_report
@@ -41,6 +42,26 @@ def code_version() -> str:
         return git("rev-parse", "--short", "HEAD") + ("-dirty" if dirty else "")
     except (OSError, subprocess.CalledProcessError):
         return ""
+
+
+def verify_saved_run(run_file: Path, cache: Path, rules_file: Path, root: Path) -> None:
+    if not cache.exists():
+        raise SystemExit(f"no cache at {cache}")
+    saved = load_run(run_file)
+    cfg = saved.config
+    client = OpenAICompatClient("http://replay.invalid/v1", cfg.model, max_side=cfg.max_side)
+    vlm = CachedVLM(client, VLMCache(cache), "replay")
+    try:
+        problems = verify_run(saved, load_rules(rules_file), vlm, root)
+    except ReplayMiss as err:
+        raise SystemExit(f"an answer of run {saved.run_id} is not in the cache: {err}") from err
+    except ValueError as err:
+        raise SystemExit(f"cannot verify run {saved.run_id}: {err}") from err
+    if problems:
+        print("\n".join(problems))
+        raise SystemExit(f"{len(problems)} answers of run {saved.run_id} differ")
+    total = sum(len(c.results) for c in saved.clips)
+    print(f"reproduced all {total} answers of run {saved.run_id} from {cache}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -87,6 +108,11 @@ def main(argv: list[str] | None = None) -> None:
     )
     run.add_argument("--price-in", type=float, default=0.0)
     run.add_argument("--price-out", type=float, default=0.0)
+
+    verify = sub.add_parser("verify", help="replay a saved run from the cache, compare answers")
+    verify.add_argument("run_file", type=Path)
+    verify.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
+    verify.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
 
     compare = sub.add_parser("compare", help="paired comparison of two saved runs")
     compare.add_argument("baseline", type=Path)
@@ -179,6 +205,8 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "eval":
         publish(args.results, args.readme)
         print(f"rendered {args.results} and {args.readme}")
+    elif args.command == "verify":
+        verify_saved_run(args.run_file, args.cache, args.rules, root)
     elif args.command == "compare":
         try:
             text = render_comparison(load_run(args.baseline), load_run(args.candidate))

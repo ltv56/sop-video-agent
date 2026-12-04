@@ -114,6 +114,37 @@ def run_pipeline(
     return RunResult(config.digest(), config, clips)
 
 
+def verify_run(saved: RunResult, rules: list[Rule], vlm: VLMClient, root: Path) -> list[str]:
+    """Rerun a saved run on its own clips and list every answer that comes out different."""
+    if saved.config.frame_strategy != "even":
+        raise ValueError(f"frame strategy {saved.config.frame_strategy!r} is no longer supported")
+    labels = [clip.label for clip in saved.clips]
+    if (
+        saved.config.rules
+        and resolve_config(saved.config, rules, labels).rules != saved.config.rules
+    ):
+        raise ValueError("rules changed since this run was made")
+    again = run_pipeline(labels, rules, vlm, root, saved.config)
+
+    def answers(run: RunResult) -> dict[tuple[str, str], tuple[str, Verdict]]:
+        return {
+            (clip.label.clip_id, res.rule_id): (res.raw, res.verdict)
+            for clip in run.clips
+            for res in clip.results
+        }
+
+    old, new = answers(saved), answers(again)
+    problems = []
+    for key in sorted(old.keys() | new.keys()):
+        if key not in new or key not in old:
+            problems.append(f"{key[0]} {key[1]}: only in {'saved' if key in old else 'new'} run")
+        elif old[key][0] != new[key][0]:
+            problems.append(f"{key[0]} {key[1]}: answer differs")
+        elif old[key][1] != new[key][1]:
+            problems.append(f"{key[0]} {key[1]}: same answer, verdict parsed differently")
+    return problems
+
+
 def to_predictions(run: RunResult) -> list[Prediction]:
     return [
         Prediction(
