@@ -7,7 +7,7 @@ import pytest
 from sop_video_agent.behaviours import ClipLabel
 from sop_video_agent.cache import CachedVLM, VLMCache
 from sop_video_agent.ingest import Frame, sample_frames
-from sop_video_agent.pipeline import RunConfig, run_pipeline, to_predictions
+from sop_video_agent.pipeline import RunConfig, RunResult, run_pipeline, to_predictions
 from sop_video_agent.report import render_report
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import VLMResponse
@@ -247,3 +247,42 @@ def test_comparison_lists_changed_settings_and_verdicts(sample_video: Path) -> N
     assert f"{a.run_id} → {b.run_id}" in text
     assert "max_side 640 → 1024" in text
     assert "| R4 F1 |" in text and "no clear difference" in text
+
+
+def recorded_run(video: Path, cache: Path) -> RunResult:
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
+    vlm = CachedVLM(RuleAwareVLM(), VLMCache(cache), mode="record")
+    return run_pipeline(labels(video), RULES, vlm, video.parent, config)
+
+
+def replayer(cache: Path) -> CachedVLM:
+    return CachedVLM(RuleAwareVLM(), VLMCache(cache), mode="replay")
+
+
+def test_verify_reproduces_a_recorded_run(sample_video: Path, tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import verify_run
+
+    run = recorded_run(sample_video, tmp_path / "c.sqlite")
+    assert verify_run(run, RULES, replayer(tmp_path / "c.sqlite"), sample_video.parent) == []
+
+
+def test_verify_lists_answers_that_differ(sample_video: Path, tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from sop_video_agent.pipeline import verify_run
+
+    run = recorded_run(sample_video, tmp_path / "c.sqlite")
+    first = run.clips[0]
+    edited = replace(first, results=[replace(first.results[0], raw="edited"), *first.results[1:]])
+    run = replace(run, clips=[edited, *run.clips[1:]])
+    problems = verify_run(run, RULES, replayer(tmp_path / "c.sqlite"), sample_video.parent)
+    assert problems == ["u R1: answer differs"]
+
+
+def test_verify_refuses_edited_rules(sample_video: Path, tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import verify_run
+
+    run = recorded_run(sample_video, tmp_path / "c.sqlite")
+    edited = [RULES[0].model_copy(update={"question": "other?"}), RULES[1]]
+    with pytest.raises(ValueError, match="rules changed"):
+        verify_run(run, edited, replayer(tmp_path / "c.sqlite"), sample_video.parent)
