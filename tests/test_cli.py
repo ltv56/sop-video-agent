@@ -93,3 +93,13 @@ def test_compare_rejects_runs_over_different_clips(tmp_path: Path) -> None:
         save_run(RunResult(name, config, [ClipRun(label, 5.0, [])]), tmp_path / f"{name}.json")
     with pytest.raises(SystemExit, match="same clips"):
         cli.main(["compare", str(tmp_path / "a.json"), str(tmp_path / "b.json")])
+
+
+def test_report_is_written_next_to_the_run(tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import save_run
+
+    config = RunConfig(model="m", fps=1.0, max_frames=8, split="test")
+    label = ClipLabel("c1", "c1.mp4", "test", "Safe Carrying", "R4", False)
+    save_run(RunResult("abc", config, [ClipRun(label, 5.0, [])]), tmp_path / "abc.json")
+    cli.main(["report", str(tmp_path / "abc.json")])
+    assert (tmp_path / "abc.md").read_text(encoding="utf-8").startswith("# Run abc")

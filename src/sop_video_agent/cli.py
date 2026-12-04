@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> None:
 
     report = sub.add_parser("report", help="render a markdown report from a saved run")
     report.add_argument("run_file", type=Path)
-    report.add_argument("--out", type=Path, default=Path("reports"))
+    report.add_argument("--out", type=Path, help="folder for the report (default: next to the run)")
 
     args = parser.parse_args(argv)
     root: Path = args.root
@@ -166,8 +166,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"saved {path} (mode={args.mode})")
     elif args.command == "report":
         text = render_report(load_run(args.run_file))
-        args.out.mkdir(parents=True, exist_ok=True)
-        target = args.out / f"{args.run_file.stem}.md"
+        out: Path = args.out or args.run_file.parent
+        out.mkdir(parents=True, exist_ok=True)
+        target = out / f"{args.run_file.stem}.md"
         target.write_text(text, encoding="utf-8")
         print(text)
     elif args.command == "compare":
