@@ -267,3 +267,16 @@ def test_chat_template_command_adds_tools_once(
     )
     with pytest.raises(SystemExit, match="already handles tools"):
         cli.main(["chat-template", "--model", "org/text", "--out", str(out)])
+
+
+def test_clip_option_runs_only_the_named_clips(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from sop_video_agent.behaviours import write_manifest
+
+    clips = [ClipLabel(f"c{i}", f"c{i}.mp4", "train", "Safe", "R4", False) for i in range(4)]
+    write_manifest(clips, tmp_path / "manifest.jsonl")
+    picked = run_cli(monkeypatch, tmp_path, "--split", "train", "--clip", "c3", "--clip", "c1")
+    assert picked.clips[0] == ["c1", "c3"]
+    with pytest.raises(SystemExit, match="c9"):
+        run_cli(monkeypatch, tmp_path, "--split", "train", "--clip", "c9")
