@@ -4,7 +4,9 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
+from sop_video_agent.agent import ClipTools, Step, ToolStep, agent_results, run_agent
 from sop_video_agent.behaviours import ClipLabel
 from sop_video_agent.check import (
     CheckResult,
@@ -17,7 +19,7 @@ from sop_video_agent.check import (
 from sop_video_agent.eval import Prediction
 from sop_video_agent.ingest import probe
 from sop_video_agent.rules import Rule
-from sop_video_agent.vlm import VLMClient
+from sop_video_agent.vlm import ChatClient, VLMClient
 
 PROMPT_VERSION = "v1"
 RUN_SCHEMA = 2
@@ -44,9 +46,20 @@ class RunConfig:
     seed: int = 0
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0
+    agent: str = "none"
+    max_steps: int = 0
 
     def digest(self) -> str:
-        return digest(asdict(self))
+        data = asdict(self)
+        for key, default in ADDED_LATER.items():
+            if data[key] == default:
+                del data[key]
+        return digest(data)
+
+
+# Fields added after runs were published. Left out of the id while unset, so
+# rerunning an old setup gives the old id.
+ADDED_LATER: dict[str, object] = {"agent": "none", "max_steps": 0}
 
 
 @dataclass(frozen=True)
@@ -54,6 +67,8 @@ class ClipRun:
     label: ClipLabel
     duration_s: float
     results: list[CheckResult] = field(default_factory=list)
+    trace: list[Step] = field(default_factory=list)
+    stopped: str = ""
 
 
 @dataclass(frozen=True)
@@ -89,21 +104,29 @@ def run_pipeline(
     root: Path,
     config: RunConfig,
     on_clip: Callable[[int, int], None] | None = None,
+    chat: ChatClient | None = None,
 ) -> RunResult:
     config = resolve_config(config, rules, labels)
+    if config.agent != "none" and chat is None:
+        raise ValueError("an agent run needs a chat model")
     done = 0
 
     def one(label: ClipLabel) -> ClipRun:
         nonlocal done
         video = root / label.path
         frames = clip_frames(video, config.fps, config.max_frames)
-        if config.ask == "all":
-            results = check_all(vlm, rules, frames, config.fps)
+        duration = probe(video).duration_s
+        if chat is not None and config.agent != "none":
+            tools = ClipTools(vlm, rules, frames, config.fps, config.prompt_version)
+            found = run_agent(chat, tools, rules, config.agent, duration, config.max_steps)
+            run = ClipRun(label, duration, agent_results(found, rules), found.steps, found.stopped)
+        elif config.ask == "all":
+            run = ClipRun(label, duration, check_all(vlm, rules, frames, config.fps))
         else:
             results = [
                 check_rule(vlm, rule, frames, config.fps, config.prompt_version) for rule in rules
             ]
-        run = ClipRun(label, probe(video).duration_s, results)
+            run = ClipRun(label, duration, results)
         done += 1
         if on_clip:
             on_clip(done, len(labels))
@@ -114,7 +137,13 @@ def run_pipeline(
     return RunResult(config.digest(), config, clips)
 
 
-def verify_run(saved: RunResult, rules: list[Rule], vlm: VLMClient, root: Path) -> list[str]:
+def verify_run(
+    saved: RunResult,
+    rules: list[Rule],
+    vlm: VLMClient,
+    root: Path,
+    chat: ChatClient | None = None,
+) -> list[str]:
     """Rerun a saved run on its own clips and list every answer that comes out different."""
     if saved.config.frame_strategy != "even":
         raise ValueError(f"frame strategy {saved.config.frame_strategy!r} is no longer supported")
@@ -124,7 +153,7 @@ def verify_run(saved: RunResult, rules: list[Rule], vlm: VLMClient, root: Path) 
         and resolve_config(saved.config, rules, labels).rules != saved.config.rules
     ):
         raise ValueError("rules changed since this run was made")
-    again = run_pipeline(labels, rules, vlm, root, saved.config)
+    again = run_pipeline(labels, rules, vlm, root, saved.config, chat=chat)
 
     def answers(run: RunResult) -> dict[tuple[str, str], tuple[str, Verdict]]:
         return {
@@ -165,6 +194,14 @@ def save_run(run: RunResult, path: Path) -> None:
     path.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
+def _step(data: dict[str, Any]) -> Step:
+    tools = [
+        ToolStep(**{**t, "usage": Usage(**t["usage"]) if t["usage"] else None})
+        for t in data["tools"]
+    ]
+    return Step(data["text"], tools, Usage(**data["usage"]))
+
+
 def load_run(path: Path) -> RunResult:
     data = json.loads(path.read_text(encoding="utf-8"))
     clips = [
@@ -180,6 +217,8 @@ def load_run(path: Path) -> RunResult:
                 )
                 for r in c["results"]
             ],
+            trace=[_step(s) for s in c.get("trace", [])],
+            stopped=c.get("stopped", ""),
         )
         for c in data["clips"]
     ]

@@ -98,6 +98,35 @@ def _provenance(meta: RunMeta, rules: str, clip_set: str) -> list[str]:
     return lines
 
 
+def _agent_line(run: RunResult) -> list[str]:
+    cfg = run.config
+    if cfg.agent == "none":
+        return []
+    steps = [len(c.trace) for c in run.clips]
+    mean = sum(steps) / len(steps) if steps else 0.0
+    stopped = sum(bool(c.stopped) for c in run.clips)
+    return [
+        f"- agent `{cfg.agent}`: at most {cfg.max_steps} steps per clip, {mean:.1f} on average, "
+        f"{stopped} clips stopped at the limit"
+    ]
+
+
+def render_trace(run: RunResult, clip_id: str) -> str:
+    clip = {c.label.clip_id: c for c in run.clips}[clip_id]
+    lines = [f"Clip {clip_id}: {clip.label.label}, {clip.duration_s:.1f} s, run {run.run_id}"]
+    if not clip.trace:
+        lines.append("No agent trace: this run used the fixed pipeline.")
+    for i, step in enumerate(clip.trace, 1):
+        said = f": {step.text}" if step.text else ""
+        lines.append(f"{i}. model ({step.usage.latency_s:.1f} s){said}")
+        lines += [f"   {t.name}({t.arguments}) -> {t.result}" for t in step.tools]
+    if clip.stopped:
+        lines.append(f"Stopped: {clip.stopped}")
+    flagged = [r.rule_id for r in clip.results if r.verdict.violation]
+    lines.append("Reported: " + (", ".join(flagged) or "nothing"))
+    return "\n".join(lines) + "\n"
+
+
 def render_report(run: RunResult, boot_n: int = 1000, truth: TruthTable | None = None) -> str:
     scoring = score(run, truth)
     preds = scoring.predictions
@@ -115,6 +144,7 @@ def render_report(run: RunResult, boot_n: int = 1000, truth: TruthTable | None =
         f"max side {cfg.max_side} px",
         f"- clips: {len(run.clips)} from split `{cfg.split}` ({subset}seed {seed}), "
         f"{cfg.workers} in parallel",
+        *_agent_line(run),
         scoring.line,
         *_provenance(meta, cfg.rules, cfg.clip_set),
         "",
