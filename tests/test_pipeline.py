@@ -286,3 +286,16 @@ def test_verify_refuses_edited_rules(sample_video: Path, tmp_path: Path) -> None
     edited = [RULES[0].model_copy(update={"question": "other?"}), RULES[1]]
     with pytest.raises(ValueError, match="rules changed"):
         verify_run(run, edited, replayer(tmp_path / "c.sqlite"), sample_video.parent)
+
+
+def test_changed_settings_skip_clip_selection_and_unrecorded_fields(sample_video: Path) -> None:
+    from dataclasses import replace
+
+    from sop_video_agent.report import changed_settings, unrecorded_settings
+
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test", per_label=20)
+    new = run_pipeline(labels(sample_video), RULES, RuleAwareVLM(), sample_video.parent, config)
+    old_config = replace(new.config, per_label=0, rules="", clip_set="", max_side=1024)
+    old = replace(new, run_id="old", config=old_config)
+    assert changed_settings(old, new) == ["max_side 1024 → 640"]
+    assert unrecorded_settings(old, new) == ["clip_set", "rules"]

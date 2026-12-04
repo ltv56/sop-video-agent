@@ -2,5 +2,8 @@
 # Quote run ids: an unquoted id such as 12345e6 would load as a number.
 runs:
   - "17b0004b34d4"
+  - "ac4903320342"
   - "aa5fa8451224"
-comparisons: []
+comparisons:
+  - ["17b0004b34d4", "ac4903320342"]
+  - ["ac4903320342", "aa5fa8451224"]
