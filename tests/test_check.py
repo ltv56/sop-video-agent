@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sop_video_agent.check import Verdict, check_rule, parse_verdict
+from sop_video_agent.check import Verdict, check_rule, clip_frames, parse_verdict
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import VLMResponse
 
@@ -51,7 +51,7 @@ class FakeVLM:
 
 def test_check_rule_samples_frames_and_uses_question(sample_video: Path) -> None:
     vlm = FakeVLM()
-    result = check_rule(vlm, RULE, sample_video, fps=1.0, max_frames=4)
+    result = check_rule(vlm, RULE, clip_frames(sample_video, 1.0, 4), fps=1.0)
     assert result.verdict.violation is True
     assert vlm.n_images == [4]
     assert "Is a forklift overloaded?" in vlm.prompts[0]
@@ -79,7 +79,7 @@ def test_unknown_prompt_version_is_rejected() -> None:
 
 def test_check_rule_uses_requested_prompt_version(sample_video: Path) -> None:
     vlm = FakeVLM()
-    check_rule(vlm, RULE, sample_video, fps=1.0, max_frames=2, prompt_version="v2")
+    check_rule(vlm, RULE, clip_frames(sample_video, 1.0, 2), fps=1.0, prompt_version="v2")
     assert "unsure" in vlm.prompts[0].lower()
 
 
@@ -122,7 +122,7 @@ def test_check_all_makes_one_call_and_splits_usage(sample_video: Path) -> None:
     from sop_video_agent.check import check_all
 
     vlm = MultiVLM()
-    results = check_all(vlm, RULES2, sample_video, fps=1.0, max_frames=4)
+    results = check_all(vlm, RULES2, clip_frames(sample_video, 1.0, 4), fps=1.0)
     assert len(vlm.prompts) == 1
     assert "walkway?" in vlm.prompts[0] and "overload?" in vlm.prompts[0]
     assert [r.rule_id for r in results] == ["R1", "R4"]
@@ -145,5 +145,5 @@ def test_ask_all_prompt_lists_hints(sample_video: Path) -> None:
 
     rules = [Rule(id="R1", title="w", question="walkway?", labels=["x"], hint="green lane")]
     vlm = MultiVLM()
-    check_all(vlm, rules, sample_video, fps=1.0, max_frames=2)
+    check_all(vlm, rules, clip_frames(sample_video, 1.0, 2), fps=1.0)
     assert "green lane" in vlm.prompts[0]

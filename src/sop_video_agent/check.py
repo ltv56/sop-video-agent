@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from sop_video_agent.ingest import pick_evenly, sample_frames
+from sop_video_agent.ingest import Frame, pick_evenly, sample_frames
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import VLMClient
 
@@ -115,15 +115,17 @@ def _num(value: object) -> float | None:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
+def clip_frames(video: Path, fps: float, max_frames: int) -> list[Frame]:
+    return pick_evenly(sample_frames(video, fps=fps), max_frames)
+
+
 def check_rule(
     vlm: VLMClient,
     rule: Rule,
-    video: Path,
+    frames: list[Frame],
     fps: float,
-    max_frames: int,
     prompt_version: str = "v1",
 ) -> CheckResult:
-    frames = pick_evenly(sample_frames(video, fps=fps), max_frames)
     prompt = render_prompt(prompt_version, rule, fps)
     res = vlm.ask([f.image for f in frames], prompt)
     return CheckResult(
@@ -160,9 +162,8 @@ def parse_multi(text: str, rule_ids: list[str]) -> dict[str, Verdict]:
 
 
 def check_all(
-    vlm: VLMClient, rules: list[Rule], video: Path, fps: float, max_frames: int
+    vlm: VLMClient, rules: list[Rule], frames: list[Frame], fps: float
 ) -> list[CheckResult]:
-    frames = pick_evenly(sample_frames(video, fps=fps), max_frames)
     listing = "\n".join(
         f"- {r.id} ({r.title}): {r.question}" + (f" Hint: {r.hint}" if r.hint else "")
         for r in rules

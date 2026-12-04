@@ -45,6 +45,7 @@ def sample_frames(
     next_t = start_s
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
+        stream.thread_type = "AUTO"
         for frame in container.decode(stream):
             t = float(frame.pts * stream.time_base) if frame.pts is not None else 0.0
             if end_s is not None and t >= end_s:
