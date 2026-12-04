@@ -2,7 +2,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from sop_video_agent.behaviours import ClipLabel
@@ -20,6 +20,11 @@ from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import VLMClient
 
 PROMPT_VERSION = "v1"
+RUN_SCHEMA = 2
+
+
+def digest(data: object) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:12]
 
 
 @dataclass(frozen=True)
@@ -33,12 +38,15 @@ class RunConfig:
     workers: int = 1
     ask: str = "per-rule"
     max_side: int = 640
+    per_label: int = 0
+    rules: str = ""
+    clip_set: str = ""
     seed: int = 0
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0
 
     def digest(self) -> str:
-        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()[:12]
+        return digest(asdict(self))
 
 
 @dataclass(frozen=True)
@@ -49,13 +57,29 @@ class ClipRun:
 
 
 @dataclass(frozen=True)
+class RunMeta:
+    mode: str = ""
+    model_calls: int = 0
+    cache_hits: int = 0
+    started_at: str = ""
+    wall_s: float = 0.0
+    code_version: str = ""
+
+
+@dataclass(frozen=True)
 class RunResult:
+    run_id: str
     config: RunConfig
     clips: list[ClipRun]
+    meta: RunMeta = field(default_factory=RunMeta)
 
-    @property
-    def run_id(self) -> str:
-        return self.config.digest()
+
+def resolve_config(config: RunConfig, rules: list[Rule], labels: list[ClipLabel]) -> RunConfig:
+    return replace(
+        config,
+        rules=digest([rule.model_dump() for rule in rules]),
+        clip_set=digest(sorted(lab.clip_id for lab in labels)),
+    )
 
 
 def run_pipeline(
@@ -66,6 +90,7 @@ def run_pipeline(
     config: RunConfig,
     on_clip: Callable[[int, int], None] | None = None,
 ) -> RunResult:
+    config = resolve_config(config, rules, labels)
     done = 0
 
     def one(label: ClipLabel) -> ClipRun:
@@ -86,7 +111,7 @@ def run_pipeline(
 
     with ThreadPoolExecutor(max(1, config.workers)) as pool:
         clips = list(pool.map(one, labels))
-    return RunResult(config, clips)
+    return RunResult(config.digest(), config, clips)
 
 
 def to_predictions(run: RunResult) -> list[Prediction]:
@@ -105,7 +130,8 @@ def to_predictions(run: RunResult) -> list[Prediction]:
 
 def save_run(run: RunResult, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(asdict(run), indent=1), encoding="utf-8")
+    data = {"schema": RUN_SCHEMA, **asdict(run)}
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 def load_run(path: Path) -> RunResult:
@@ -126,5 +152,8 @@ def load_run(path: Path) -> RunResult:
         )
         for c in data["clips"]
     ]
-    config = {"frame_strategy": "first", **data["config"]}
-    return RunResult(RunConfig(**config), clips)
+    stored = data["config"]
+    # Older files have no run_id: it was the digest of the config as saved then.
+    run_id = data.get("run_id") or digest(stored)
+    config = RunConfig(**{"frame_strategy": "first", **stored})
+    return RunResult(run_id, config, clips, RunMeta(**data.get("meta", {})))
