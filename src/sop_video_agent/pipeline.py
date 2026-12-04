@@ -2,7 +2,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from sop_video_agent.behaviours import ClipLabel
@@ -38,6 +38,9 @@ class RunConfig:
     workers: int = 1
     ask: str = "per-rule"
     max_side: int = 640
+    per_label: int = 0
+    rules: str = ""
+    clip_set: str = ""
     seed: int = 0
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0
@@ -68,6 +71,11 @@ def run_pipeline(
     config: RunConfig,
     on_clip: Callable[[int, int], None] | None = None,
 ) -> RunResult:
+    config = replace(
+        config,
+        rules=digest([rule.model_dump() for rule in rules]),
+        clip_set=digest(sorted(lab.clip_id for lab in labels)),
+    )
     done = 0
 
     def one(label: ClipLabel) -> ClipRun:
