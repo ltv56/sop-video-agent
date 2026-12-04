@@ -5,7 +5,7 @@ import yaml
 from pydantic import BaseModel, StrictStr
 
 from sop_video_agent.eval import bootstrap_metric, false_alarm_rate, rule_metrics
-from sop_video_agent.pipeline import RunResult, load_run, to_predictions
+from sop_video_agent.pipeline import RunResult, load_run
 from sop_video_agent.report import (
     changed_settings,
     compare_metrics,
@@ -13,8 +13,10 @@ from sop_video_agent.report import (
     render_comparison,
     render_report,
     rule_metric,
+    score,
     summarize_usage,
 )
+from sop_video_agent.truth import TruthTable, load_truth
 
 BEGIN = "<!-- results:begin -->"
 END = "<!-- results:end -->"
@@ -23,6 +25,7 @@ SPLIT_ROLE = {"train": "dev", "test": "test"}
 
 
 class Benchmark(BaseModel):
+    labels: StrictStr | None = None
     runs: list[StrictStr]
     comparisons: list[tuple[StrictStr, StrictStr]] = []
 
@@ -31,15 +34,18 @@ def load_benchmark(path: Path) -> Benchmark:
     return Benchmark(**yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def _run_row(run: RunResult, link: str, rule_ids: list[str], boot_n: int) -> str:
+def _run_row(
+    run: RunResult, link: str, rule_ids: list[str], boot_n: int, truth: TruthTable | None
+) -> str:
     cfg = run.config
-    preds = to_predictions(run)
+    scoring = score(run, truth)
+    preds = scoring.predictions
     use = summarize_usage(run)
     cells = [
         f"[{run.run_id}]({link}/{run.run_id}.md)",
         f"`{cfg.prompt_version}`",
         f"{cfg.max_side} px",
-        f"{len(run.clips)} {SPLIT_ROLE.get(cfg.split, cfg.split)}",
+        f"{scoring.count} {SPLIT_ROLE.get(cfg.split, cfg.split)} {scoring.unit}",
     ]
     for rid in rule_ids:
         lo, hi = bootstrap_metric(preds, rule_metric(rid, "f1"), boot_n, cfg.seed)
@@ -54,8 +60,14 @@ def _run_row(run: RunResult, link: str, rule_ids: list[str], boot_n: int) -> str
     return "| " + " | ".join(cells) + " |"
 
 
-def _comparison_line(a: RunResult, b: RunResult, link: str, boot_n: int) -> str:
-    shown = [m for m in compare_metrics(a, b, boot_n) if m.name.endswith("F1") or "false" in m.name]
+def _comparison_line(
+    a: RunResult, b: RunResult, link: str, boot_n: int, truth: TruthTable | None
+) -> str:
+    shown = [
+        m
+        for m in compare_metrics(a, b, boot_n, truth)
+        if m.name.endswith("F1") or "false" in m.name
+    ]
 
     def names(change: str) -> str:
         picked = [m for m in shown if m.change == change]
@@ -70,20 +82,44 @@ def _comparison_line(a: RunResult, b: RunResult, link: str, boot_n: int) -> str:
     )
 
 
+def _labels_note(truth: TruthTable | None, labels_link: str) -> str:
+    if truth is None:
+        return "Labels: one per clip, as the dataset files them."
+    videos = truth.videos
+    clips = sum(len(v.clips) for v in videos)
+    copies = sum(len(v.clips) > 1 for v in videos)
+    conflicts = sum(bool(v.conflicts) for v in videos)
+    return (
+        f"Labels: per video from [{labels_link}]({labels_link}) `{truth.digest()}`: "
+        f"{clips} clips are {len(videos)} distinct videos. {copies} videos were filed more "
+        f"than once; each is scored once with the labels of all copies joined. {conflicts} "
+        "have one rule labelled both safe and unsafe; that rule is not scored for them. "
+        "Test copies of dev videos are left out of test scores."
+    )
+
+
 def render_summary(
-    runs: list[RunResult], pairs: list[tuple[RunResult, RunResult]], link: str, boot_n: int
+    runs: list[RunResult],
+    pairs: list[tuple[RunResult, RunResult]],
+    link: str,
+    boot_n: int,
+    truth: TruthTable | None = None,
+    labels_link: str = "",
 ) -> str:
     rule_ids = sorted({r.rule_id for run in runs for c in run.clips for r in c.results})
     models = sorted({f"`{run.config.model}`" for run in runs})
-    head = ["Run", "Prompt", "Image", "Clips", *(f"{rid} F1" for rid in rule_ids)]
+    unit = "videos" if truth else "clips"
+    head = ["Run", "Prompt", "Image", unit.capitalize(), *(f"{rid} F1" for rid in rule_ids)]
     head += ["False alarms", "Latency p50", "Tokens / video-hour"]
     lines = [
-        f"Model: {', '.join(models)}. Each cell has a 95% bootstrap CI over clips. "
-        "False alarms is the share of clean clips with at least one flag.",
+        f"Model: {', '.join(models)}. Each cell has a 95% bootstrap CI over {unit}. "
+        f"False alarms is the share of clean {unit} with at least one flag.",
+        "",
+        _labels_note(truth, labels_link),
         "",
         "| " + " | ".join(head) + " |",
         "|" + " --- |" * len(head),
-        *(_run_row(run, link, rule_ids, boot_n) for run in runs),
+        *(_run_row(run, link, rule_ids, boot_n, truth) for run in runs),
     ]
     if pairs:
         lines += [
@@ -91,7 +127,7 @@ def render_summary(
             "Paired comparisons. A change counts as better or worse only when the 95% CI "
             "of the difference excludes 0.",
             "",
-            *(_comparison_line(a, b, link, boot_n) for a, b in pairs),
+            *(_comparison_line(a, b, link, boot_n, truth) for a, b in pairs),
         ]
     return "\n".join(lines) + "\n"
 
@@ -115,22 +151,30 @@ def publish(results_dir: Path, readme: Path, boot_n: int = 1000) -> None:
     missing = {rid for pair in bench.comparisons for rid in pair} - runs.keys()
     if missing:
         raise ValueError(f"comparisons name runs not listed in runs: {sorted(missing)}")
+    labels_path = results_dir / bench.labels if bench.labels else None
+    truth = load_truth(labels_path) if labels_path else None
 
     written = set()
     for rid, run in runs.items():
-        (results_dir / f"{rid}.md").write_text(render_report(run, boot_n), encoding="utf-8")
+        text = render_report(run, boot_n, truth)
+        (results_dir / f"{rid}.md").write_text(text, encoding="utf-8")
         written.add(f"{rid}.md")
     for a, b in bench.comparisons:
         name = f"compare-{a}-{b}.md"
-        text = render_comparison(runs[a], runs[b], boot_n)
+        text = render_comparison(runs[a], runs[b], boot_n, truth)
         (results_dir / name).write_text(text, encoding="utf-8")
         written.add(name)
     for stale in results_dir.glob("*.md"):
         if stale.name not in written:
             stale.unlink()
 
-    link = Path(os.path.relpath(results_dir, readme.parent)).as_posix()
+    def rel(path: Path) -> str:
+        return Path(os.path.relpath(path, readme.parent)).as_posix()
+
     pairs = [(runs[a], runs[b]) for a, b in bench.comparisons]
-    section = render_summary(list(runs.values()), pairs, link, boot_n)
+    labels_link = rel(labels_path) if labels_path else ""
+    section = render_summary(
+        list(runs.values()), pairs, rel(results_dir), boot_n, truth, labels_link
+    )
     text = readme.read_text(encoding="utf-8")
     readme.write_text(_replace_section(text, section, readme), encoding="utf-8")

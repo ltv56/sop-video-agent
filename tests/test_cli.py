@@ -201,3 +201,17 @@ def test_labels_command_builds_the_table_from_the_full_dataset(
     (tmp_path / "data" / "c1.mp4").unlink()
     with pytest.raises(SystemExit, match="not downloaded"):
         cli.main(["--root", str(tmp_path), "labels", "--out", str(out)])
+
+
+def test_report_can_score_with_a_label_table(tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import save_run
+    from sop_video_agent.truth import VideoTruth, save_truth
+
+    config = RunConfig(model="m", fps=1.0, max_frames=8, split="test")
+    label = ClipLabel("c1", "c1.mp4", "test", "Safe Carrying", "R4", False)
+    save_run(RunResult("abc", config, [ClipRun(label, 5.0, [])]), tmp_path / "abc.json")
+    save_truth(
+        [VideoTruth("v", ["c1"], "test", ["Safe Carrying"], {"R4": False})], tmp_path / "l.jsonl"
+    )
+    cli.main(["report", str(tmp_path / "abc.json"), "--labels", str(tmp_path / "l.jsonl")])
+    assert "labels: per video" in (tmp_path / "abc.md").read_text(encoding="utf-8")

@@ -34,8 +34,9 @@ Rules live in [config/rules.yaml](config/rules.yaml). `sva run` sends sampled fr
 sva fetch --split train --per-label 20       # dev subset: at most 20 clips per class
 sva run --model Qwen/Qwen2.5-VL-7B-Instruct-AWQ --base-url http://localhost:8000/v1 \
     --split train --per-label 20 --max-side 1024 --workers 4
-sva report runs/<run_id>.json                # writes runs/<run_id>.md
-sva compare runs/<a>.json runs/<b>.json      # paired bootstrap, B − A
+sva labels                                   # eval/labels.jsonl; needs sva fetch --split all
+sva report runs/<run_id>.json --labels eval/labels.jsonl          # writes runs/<run_id>.md
+sva compare runs/<a>.json runs/<b>.json --labels eval/labels.jsonl  # paired bootstrap, B − A
 sva verify runs/<run_id>.json --cache data/vlm_cache.sqlite   # replay, check every answer
 sva cache-merge colab_a.sqlite colab_b.sqlite --into data/vlm_cache.sqlite
 make eval                                    # re-renders results/ and the table below
@@ -50,11 +51,13 @@ Fixed pipeline on the dev split (the dataset's train split). The test split is h
 <!-- results:begin -->
 Model: `Qwen/Qwen2.5-VL-7B-Instruct-AWQ`. Each cell has a 95% bootstrap CI over clips. False alarms is the share of clean clips with at least one flag.
 
+Labels: one per clip, as the dataset files them.
+
 | Run | Prompt | Image | Clips | R1 F1 | R2 F1 | R3 F1 | R4 F1 | False alarms | Latency p50 | Tokens / video-hour |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [17b0004b34d4](results/17b0004b34d4.md) | `v1` | 640 px | 159 dev | 0.24 [0.15, 0.33] | 0.21 [0.07, 0.33] | 0.33 [0.20, 0.45] | 0.58 [0.39, 0.74] | 0.94 [0.90, 0.98] | 11.2 s | 4.0 M |
-| [ac4903320342](results/ac4903320342.md) | `v1` | 1024 px | 159 dev | 0.29 [0.20, 0.39] | 0.20 [0.07, 0.34] | 0.48 [0.32, 0.60] | 0.60 [0.41, 0.75] | 0.92 [0.88, 0.98] | 30.4 s | 9.9 M |
-| [aa5fa8451224](results/aa5fa8451224.md) | `v3` | 1024 px | 159 dev | 0.25 [0.17, 0.35] | 0.22 [0.11, 0.32] | 0.22 [0.13, 0.31] | 0.68 [0.51, 0.81] | 1.00 [1.00, 1.00] | 84.8 s (4 parallel) | 10.1 M |
+| [17b0004b34d4](results/17b0004b34d4.md) | `v1` | 640 px | 159 dev clips | 0.24 [0.15, 0.33] | 0.21 [0.07, 0.33] | 0.33 [0.20, 0.45] | 0.58 [0.39, 0.74] | 0.94 [0.90, 0.98] | 11.2 s | 4.0 M |
+| [ac4903320342](results/ac4903320342.md) | `v1` | 1024 px | 159 dev clips | 0.29 [0.20, 0.39] | 0.20 [0.07, 0.34] | 0.48 [0.32, 0.60] | 0.60 [0.41, 0.75] | 0.92 [0.88, 0.98] | 30.4 s | 9.9 M |
+| [aa5fa8451224](results/aa5fa8451224.md) | `v3` | 1024 px | 159 dev clips | 0.25 [0.17, 0.35] | 0.22 [0.11, 0.32] | 0.22 [0.13, 0.31] | 0.68 [0.51, 0.81] | 1.00 [1.00, 1.00] | 84.8 s (4 parallel) | 10.1 M |
 
 Paired comparisons. A change counts as better or worse only when the 95% CI of the difference excludes 0.
 
