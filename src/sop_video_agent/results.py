@@ -1,0 +1,136 @@
+import os
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, StrictStr
+
+from sop_video_agent.eval import bootstrap_metric, false_alarm_rate, rule_metrics
+from sop_video_agent.pipeline import RunResult, load_run, to_predictions
+from sop_video_agent.report import (
+    changed_settings,
+    compare_metrics,
+    format_ci,
+    render_comparison,
+    render_report,
+    rule_metric,
+    summarize_usage,
+)
+
+BEGIN = "<!-- results:begin -->"
+END = "<!-- results:end -->"
+# The dataset's train split is this project's dev split.
+SPLIT_ROLE = {"train": "dev", "test": "test"}
+
+
+class Benchmark(BaseModel):
+    runs: list[StrictStr]
+    comparisons: list[tuple[StrictStr, StrictStr]] = []
+
+
+def load_benchmark(path: Path) -> Benchmark:
+    return Benchmark(**yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def _run_row(run: RunResult, link: str, rule_ids: list[str], boot_n: int) -> str:
+    cfg = run.config
+    preds = to_predictions(run)
+    use = summarize_usage(run)
+    cells = [
+        f"[{run.run_id}]({link}/{run.run_id}.md)",
+        f"`{cfg.prompt_version}`",
+        f"{cfg.max_side} px",
+        f"{len(run.clips)} {SPLIT_ROLE.get(cfg.split, cfg.split)}",
+    ]
+    for rid in rule_ids:
+        lo, hi = bootstrap_metric(preds, rule_metric(rid, "f1"), boot_n, cfg.seed)
+        cells.append(f"{rule_metrics(preds, rid).f1:.2f} {format_ci(lo, hi)}")
+    far_lo, far_hi = bootstrap_metric(preds, false_alarm_rate, boot_n, cfg.seed)
+    parallel = f" ({cfg.workers} parallel)" if cfg.workers > 1 else ""
+    cells += [
+        f"{false_alarm_rate(preds):.2f} {format_ci(far_lo, far_hi)}",
+        f"{use.p50_s:.1f} s{parallel}",
+        f"{use.tokens_per_hour / 1e6:.1f} M",
+    ]
+    return "| " + " | ".join(cells) + " |"
+
+
+def _comparison_line(a: RunResult, b: RunResult, link: str, boot_n: int) -> str:
+    shown = [m for m in compare_metrics(a, b, boot_n) if m.name.endswith("F1") or "false" in m.name]
+
+    def names(change: str) -> str:
+        picked = [m for m in shown if m.change == change]
+        found = [m.name if change == "no clear difference" else m.describe() for m in picked]
+        return ", ".join(found) or "none"
+
+    changed = "; ".join(changed_settings(a, b)) or "nothing"
+    return (
+        f"- [{a.run_id} → {b.run_id}]({link}/compare-{a.run_id}-{b.run_id}.md), "
+        f"changed {changed}. Better: {names('better')}. Worse: {names('worse')}. "
+        f"No clear difference: {names('no clear difference')}."
+    )
+
+
+def render_summary(
+    runs: list[RunResult], pairs: list[tuple[RunResult, RunResult]], link: str, boot_n: int
+) -> str:
+    rule_ids = sorted({r.rule_id for run in runs for c in run.clips for r in c.results})
+    models = sorted({f"`{run.config.model}`" for run in runs})
+    head = ["Run", "Prompt", "Image", "Clips", *(f"{rid} F1" for rid in rule_ids)]
+    head += ["False alarms", "Latency p50", "Tokens / video-hour"]
+    lines = [
+        f"Model: {', '.join(models)}. Each cell has a 95% bootstrap CI over clips. "
+        "False alarms is the share of clean clips with at least one flag.",
+        "",
+        "| " + " | ".join(head) + " |",
+        "|" + " --- |" * len(head),
+        *(_run_row(run, link, rule_ids, boot_n) for run in runs),
+    ]
+    if pairs:
+        lines += [
+            "",
+            "Paired comparisons. A change counts as better or worse only when the 95% CI "
+            "of the difference excludes 0.",
+            "",
+            *(_comparison_line(a, b, link, boot_n) for a, b in pairs),
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def _replace_section(text: str, section: str, readme: Path) -> str:
+    start, end = text.find(BEGIN), text.find(END)
+    if start == -1 or end < start:
+        raise ValueError(f"{readme} needs {BEGIN} and {END}")
+    return text[: start + len(BEGIN)] + "\n" + section + text[end:]
+
+
+def publish(results_dir: Path, readme: Path, boot_n: int = 1000) -> None:
+    """Render reports, comparisons and the README table from the runs in benchmark.yaml."""
+    bench = load_benchmark(results_dir / "benchmark.yaml")
+    runs: dict[str, RunResult] = {}
+    for rid in bench.runs:
+        run = load_run(results_dir / f"{rid}.json")
+        if run.run_id != rid:
+            raise ValueError(f"{rid}.json holds run {run.run_id}")
+        runs[rid] = run
+    missing = {rid for pair in bench.comparisons for rid in pair} - runs.keys()
+    if missing:
+        raise ValueError(f"comparisons name runs not listed in runs: {sorted(missing)}")
+
+    written = set()
+    for rid, run in runs.items():
+        (results_dir / f"{rid}.md").write_text(render_report(run, boot_n), encoding="utf-8")
+        written.add(f"{rid}.md")
+    for a, b in bench.comparisons:
+        name = f"compare-{a}-{b}.md"
+        text = render_comparison(runs[a], runs[b], boot_n)
+        (results_dir / name).write_text(text, encoding="utf-8")
+        written.add(name)
+    for stale in results_dir.glob("*.md"):
+        if stale.name not in written:
+            stale.unlink()
+
+    link = Path(os.path.relpath(results_dir, readme.parent)).as_posix()
+    pairs = [(runs[a], runs[b]) for a, b in bench.comparisons]
+    section = render_summary(list(runs.values()), pairs, link, boot_n)
+    text = readme.read_text(encoding="utf-8")
+    readme.write_text(_replace_section(text, section, readme), encoding="utf-8")

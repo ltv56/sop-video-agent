@@ -16,3 +16,5 @@ jobs:
           cache: pip
       - run: make install
       - run: make check
+      - name: Published results match the run files
+        run: make eval && git diff --exit-code
