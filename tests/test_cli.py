@@ -170,3 +170,34 @@ def test_cache_merge_command(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     VLMCache(tmp_path / "c.sqlite").put("k1", VLMResponse("other", 1, 1, 1.0))
     with pytest.raises(SystemExit, match="1 conflicting"):
         cli.main(["cache-merge", str(tmp_path / "c.sqlite"), "--into", str(into)])
+
+
+def test_labels_command_builds_the_table_from_the_full_dataset(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    from sop_video_agent.truth import load_truth
+
+    samples = [
+        ("a1", "train", "Safe Walkway Violation", b"x"),
+        ("b1", "test", "Unauthorized Intervention", b"x"),
+        ("c1", "test", "Safe Carrying", b"y"),
+    ]
+    (tmp_path / "data").mkdir()
+    rows = []
+    for clip_id, split, label, data in samples:
+        (tmp_path / "data" / f"{clip_id}.mp4").write_bytes(data)
+        rows.append(
+            {"filepath": f"data/{clip_id}.mp4", "tags": [split], "ground_truth": {"label": label}}
+        )
+    (tmp_path / "samples.json").write_text(json.dumps({"samples": rows}), encoding="utf-8")
+    out = tmp_path / "labels.jsonl"
+
+    cli.main(["--root", str(tmp_path), "labels", "--out", str(out)])
+    assert len(load_truth(out).videos) == 2
+    assert "3 clips, 2 videos" in capsys.readouterr().out
+
+    (tmp_path / "data" / "c1.mp4").unlink()
+    with pytest.raises(SystemExit, match="not downloaded"):
+        cli.main(["--root", str(tmp_path), "labels", "--out", str(out)])

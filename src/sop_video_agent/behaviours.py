@@ -42,6 +42,11 @@ def label_from_sample(sample: dict[str, Any]) -> ClipLabel:
     )
 
 
+def read_samples(path: Path) -> list[ClipLabel]:
+    with path.open(encoding="utf-8") as f:
+        return [label_from_sample(s) for s in json.load(f)["samples"]]
+
+
 def write_manifest(labels: list[ClipLabel], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
@@ -75,9 +80,7 @@ def fetch(root: Path, split: str, per_label: int = 0, seed: int = 0) -> list[Cli
     from huggingface_hub import hf_hub_download
 
     samples_file = hf_hub_download(REPO_ID, "samples.json", repo_type="dataset", local_dir=root)
-    with open(samples_file, encoding="utf-8") as f:
-        samples = json.load(f)["samples"]
-    labels = [label_from_sample(s) for s in samples]
+    labels = read_samples(Path(samples_file))
     selected = [lab for lab in labels if split in ("all", lab.split)]
     if per_label:
         selected = stratified_sample(selected, per_label, seed)

@@ -25,6 +25,7 @@ from sop_video_agent.recall import Query, recall_at_k
 from sop_video_agent.report import render_comparison, render_report
 from sop_video_agent.results import publish
 from sop_video_agent.rules import load_rules
+from sop_video_agent.truth import build_truth, save_truth
 from sop_video_agent.vlm import OpenAICompatClient
 
 DEFAULT_ROOT = Path("data/behaviours")
@@ -80,6 +81,24 @@ def merge_caches(sources: list[Path], into: Path) -> None:
         raise SystemExit(f"{conflicts} conflicting answers kept from {into}")
 
 
+def build_label_table(root: Path, out: Path) -> None:
+    clips = behaviours.read_samples(root / "samples.json")
+    missing = [c.clip_id for c in clips if not (root / c.path).exists()]
+    if missing:
+        raise SystemExit(f"{len(missing)} clips are not downloaded; run sva fetch --split all")
+    videos = build_truth(clips, root)
+    save_truth(videos, out)
+    copies = sum(len(v.clips) > 1 for v in videos)
+    conflicts = sum(bool(v.conflicts) for v in videos)
+    test_ids = {c.clip_id for c in clips if c.split == "test"}
+    leaked = sum(c in test_ids for v in videos if v.split == "train" for c in v.clips)
+    print(
+        f"{len(clips)} clips, {len(videos)} videos: {copies} filed more than once, "
+        f"{conflicts} with conflicting labels, {leaked} test clips are copies of train videos"
+    )
+    print(f"wrote {out}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="sva")
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
@@ -89,6 +108,9 @@ def main(argv: list[str] | None = None) -> None:
     fetch.add_argument("--split", choices=["train", "test", "all"], default="test")
     fetch.add_argument("--per-label", type=int, default=0, help="cap clips per class (0 = all)")
     fetch.add_argument("--seed", type=int, default=0)
+
+    labels_cmd = sub.add_parser("labels", help="build the per-video label table")
+    labels_cmd.add_argument("--out", type=Path, default=Path("eval/labels.jsonl"))
 
     index = sub.add_parser("index", help="embed downloaded clips")
     index.add_argument("--fps", type=float, default=1.0)
@@ -153,6 +175,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "fetch":
         labels = behaviours.fetch(root, args.split, args.per_label, args.seed)
         print(f"downloaded {len(labels)} clips to {root}")
+    elif args.command == "labels":
+        build_label_table(root, args.out)
     elif args.command == "index":
         labels = behaviours.read_manifest(root / "manifest.jsonl")
         built = build_index(root, labels, OpenClipEmbedder(), fps=args.fps)
