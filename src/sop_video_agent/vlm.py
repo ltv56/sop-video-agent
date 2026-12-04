@@ -63,11 +63,17 @@ class ChatClient(Protocol):
 DEFAULT_MAX_SIDE = 640
 
 
+def fit(image: npt.NDArray[np.uint8], max_side: int = DEFAULT_MAX_SIDE) -> Image.Image:
+    """The image as sent to the model: shrunk to fit max_side, never enlarged."""
+    img = Image.fromarray(image)
+    img.thumbnail((max_side, max_side))
+    return img
+
+
 def to_data_url(
     image: npt.NDArray[np.uint8], quality: int = 85, max_side: int = DEFAULT_MAX_SIDE
 ) -> str:
-    img = Image.fromarray(image)
-    img.thumbnail((max_side, max_side))
+    img = fit(image, max_side)
     buf = io.BytesIO()
     img.save(buf, format="JPEG", quality=quality)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()

@@ -6,7 +6,15 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from sop_video_agent.agent import ClipTools, Step, ToolStep, agent_results, run_agent
+from sop_video_agent.agent import (
+    AGENTS,
+    Clip,
+    ClipTools,
+    Step,
+    ToolStep,
+    agent_results,
+    run_agent,
+)
 from sop_video_agent.behaviours import ClipLabel
 from sop_video_agent.check import (
     CheckResult,
@@ -117,8 +125,10 @@ def run_pipeline(
         frames = clip_frames(video, config.fps, config.max_frames)
         duration = probe(video).duration_s
         if chat is not None and config.agent != "none":
-            tools = ClipTools(vlm, rules, frames, config.fps, config.prompt_version)
-            found = run_agent(chat, tools, rules, config.agent, duration, config.max_steps)
+            clip = Clip(video, duration, frames, config.fps, config.max_side)
+            spec = AGENTS[config.agent]
+            tools = ClipTools(vlm, rules, clip, config.prompt_version, spec)
+            found = run_agent(chat, tools, config.max_steps)
             run = ClipRun(label, duration, agent_results(found, rules), found.steps, found.stopped)
         elif config.ask == "all":
             run = ClipRun(label, duration, check_all(vlm, rules, frames, config.fps))
