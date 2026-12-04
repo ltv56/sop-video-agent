@@ -12,7 +12,7 @@ def config_for(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *options: str) -
 
     def fake_run(*args: Any, **kwargs: Any) -> RunResult:
         seen.append(args[4])
-        return RunResult(args[4], [])
+        return RunResult(args[4].digest(), args[4], [])
 
     monkeypatch.setattr(cli, "run_pipeline", fake_run)
     (tmp_path / "manifest.jsonl").write_text("", encoding="utf-8")
