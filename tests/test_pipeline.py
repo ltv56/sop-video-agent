@@ -195,3 +195,15 @@ def test_run_id_survives_a_save_and_load(tmp_path: Path) -> None:
     save_run(RunResult("abc123", config, []), path)
     assert load_run(path).run_id == "abc123"
     assert json.loads(path.read_text())["schema"] == 2
+
+
+def test_run_id_covers_the_rules_and_the_clips(sample_video: Path) -> None:
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
+    clips = labels(sample_video)
+    base = run_pipeline(clips, RULES, RuleAwareVLM(), sample_video.parent, config)
+    fewer = run_pipeline(clips[:1], RULES, RuleAwareVLM(), sample_video.parent, config)
+    changed = [RULES[0].model_copy(update={"question": "other?"}), RULES[1]]
+    edited = run_pipeline(clips, changed, RuleAwareVLM(), sample_video.parent, config)
+    assert len({base.run_id, fewer.run_id, edited.run_id}) == 3
+    assert base.config.clip_set != fewer.config.clip_set
+    assert base.config.rules != edited.config.rules

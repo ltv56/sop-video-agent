@@ -43,6 +43,8 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--base-url", default="http://localhost:11434/v1")
     run.add_argument("--api-key-env", default="")
     run.add_argument("--split", choices=["train", "test"], default="test")
+    run.add_argument("--per-label", type=int, default=0, help="at most N clips per class (0 = all)")
+    run.add_argument("--seed", type=int, default=0, help="seed for --per-label and bootstrap CIs")
     run.add_argument("--limit", type=int, default=0)
     run.add_argument("--fps", type=float, default=1.0)
     run.add_argument("--max-side", type=int, default=640)
@@ -79,6 +81,9 @@ def main(argv: list[str] | None = None) -> None:
             for lab in behaviours.read_manifest(root / "manifest.jsonl")
             if lab.split == args.split
         ]
+        if args.per_label:
+            labels = behaviours.stratified_sample(labels, args.per_label, args.seed)
+        labels.sort(key=lambda lab: lab.clip_id)
         if args.limit:
             labels = labels[: args.limit]
         client = OpenAICompatClient(
@@ -97,6 +102,8 @@ def main(argv: list[str] | None = None) -> None:
             ask=args.ask,
             max_side=args.max_side,
             workers=args.workers,
+            per_label=args.per_label,
+            seed=args.seed,
             price_in_per_m=args.price_in,
             price_out_per_m=args.price_out,
         )
