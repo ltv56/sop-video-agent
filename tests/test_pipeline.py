@@ -83,7 +83,7 @@ def test_old_run_files_load_as_first_frames(tmp_path: Path) -> None:
     from sop_video_agent.pipeline import RunResult, load_run, save_run
 
     path = tmp_path / "run.json"
-    save_run(RunResult(RunConfig(model="m", fps=1.0, max_frames=8, split="test"), []), path)
+    save_run(RunResult("x", RunConfig(model="m", fps=1.0, max_frames=8, split="test"), []), path)
     import json
 
     data = json.loads(path.read_text())
@@ -151,3 +151,85 @@ def test_each_clip_is_decoded_once(sample_video: Path, monkeypatch: pytest.Monke
     config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
     run_pipeline(labels(sample_video), RULES, RuleAwareVLM(), sample_video.parent, config)
     assert len(decoded) == 2
+
+
+LEGACY_CONFIGS = {
+    "17b0004b34d4": {
+        "model": "Qwen/Qwen2.5-VL-7B-Instruct-AWQ",
+        "fps": 1.0,
+        "max_frames": 8,
+        "split": "train",
+        "prompt_version": "v1",
+        "frame_strategy": "even",
+        "seed": 0,
+        "price_in_per_m": 0.0,
+        "price_out_per_m": 0.0,
+    },
+    "84509144ef7d": {
+        "model": "Qwen/Qwen2.5-VL-7B-Instruct-AWQ",
+        "fps": 1.0,
+        "max_frames": 8,
+        "split": "test",
+        "prompt_version": "v1",
+        "seed": 0,
+        "price_in_per_m": 0.0,
+        "price_out_per_m": 0.0,
+    },
+}
+
+
+@pytest.mark.parametrize("run_id", sorted(LEGACY_CONFIGS))
+def test_older_run_files_keep_their_id(run_id: str, tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import load_run
+
+    path = tmp_path / f"{run_id}.json"
+    path.write_text(json.dumps({"config": LEGACY_CONFIGS[run_id], "clips": []}))
+    assert load_run(path).run_id == run_id
+
+
+def test_run_id_survives_a_save_and_load(tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import RunResult, load_run, save_run
+
+    config = RunConfig(model="m", fps=1.0, max_frames=8, split="test")
+    path = tmp_path / "run.json"
+    save_run(RunResult("abc123", config, []), path)
+    assert load_run(path).run_id == "abc123"
+    assert json.loads(path.read_text())["schema"] == 2
+
+
+def test_run_id_covers_the_rules_and_the_clips(sample_video: Path) -> None:
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
+    clips = labels(sample_video)
+    base = run_pipeline(clips, RULES, RuleAwareVLM(), sample_video.parent, config)
+    fewer = run_pipeline(clips[:1], RULES, RuleAwareVLM(), sample_video.parent, config)
+    changed = [RULES[0].model_copy(update={"question": "other?"}), RULES[1]]
+    edited = run_pipeline(clips, changed, RuleAwareVLM(), sample_video.parent, config)
+    assert len({base.run_id, fewer.run_id, edited.run_id}) == 3
+    assert base.config.clip_set != fewer.config.clip_set
+    assert base.config.rules != edited.config.rules
+
+
+def test_cached_vlm_counts_model_calls_and_cache_hits(tmp_path: Path) -> None:
+    img = np.zeros((4, 4, 3), np.uint8)
+    vlm = CachedVLM(RuleAwareVLM(), VLMCache(tmp_path / "c.sqlite"), mode="record")
+    for prompt in ["a", "a", "b"]:
+        vlm.ask([img], prompt)
+    assert (vlm.model_calls, vlm.cache_hits) == (2, 1)
+
+
+def test_report_says_where_answers_came_from(sample_video: Path) -> None:
+    from dataclasses import replace
+
+    from sop_video_agent.pipeline import RunMeta
+
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test", workers=2)
+    run = run_pipeline(labels(sample_video), RULES, RuleAwareVLM(), sample_video.parent, config)
+    live = RunMeta(mode="record", model_calls=4, wall_s=2.5, code_version="abc1234")
+    fresh = render_report(replace(run, meta=live), boot_n=20)
+    assert "answers: 4 from the model, 0 from the cache (mode record)" in fresh
+    assert "Throughput: 4.00 s of video per second" in fresh
+    assert "abc1234" in fresh
+
+    replayed = render_report(replace(run, meta=RunMeta(mode="replay", cache_hits=4)), boot_n=20)
+    assert "answers: 0 from the model, 4 from the cache (mode replay)" in replayed
+    assert "Throughput" not in replayed

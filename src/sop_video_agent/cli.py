@@ -1,6 +1,10 @@
 import argparse
 import json
 import os
+import subprocess
+import time
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sop_video_agent import behaviours
@@ -8,13 +12,34 @@ from sop_video_agent.cache import CachedVLM, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
-from sop_video_agent.pipeline import RunConfig, load_run, run_pipeline, save_run
+from sop_video_agent.pipeline import (
+    RunConfig,
+    RunMeta,
+    load_run,
+    resolve_config,
+    run_pipeline,
+    save_run,
+)
 from sop_video_agent.recall import Query, recall_at_k
 from sop_video_agent.report import render_report
 from sop_video_agent.rules import load_rules
 from sop_video_agent.vlm import OpenAICompatClient
 
 DEFAULT_ROOT = Path("data/behaviours")
+
+
+def code_version() -> str:
+    here = Path(__file__).resolve().parent
+
+    def git(*args: str) -> str:
+        out = subprocess.run(["git", *args], cwd=here, capture_output=True, text=True, check=True)
+        return out.stdout.strip()
+
+    try:
+        dirty = git("status", "--porcelain", "--untracked-files=no", "--", ".")
+        return git("rev-parse", "--short", "HEAD") + ("-dirty" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return ""
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -43,6 +68,8 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--base-url", default="http://localhost:11434/v1")
     run.add_argument("--api-key-env", default="")
     run.add_argument("--split", choices=["train", "test"], default="test")
+    run.add_argument("--per-label", type=int, default=0, help="at most N clips per class (0 = all)")
+    run.add_argument("--seed", type=int, default=0, help="seed for --per-label and bootstrap CIs")
     run.add_argument("--limit", type=int, default=0)
     run.add_argument("--fps", type=float, default=1.0)
     run.add_argument("--max-side", type=int, default=640)
@@ -54,6 +81,9 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
     run.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
     run.add_argument("--out", type=Path, default=Path("runs"))
+    run.add_argument(
+        "--overwrite", action="store_true", help="replace a saved run with the same id"
+    )
     run.add_argument("--price-in", type=float, default=0.0)
     run.add_argument("--price-out", type=float, default=0.0)
 
@@ -79,6 +109,9 @@ def main(argv: list[str] | None = None) -> None:
             for lab in behaviours.read_manifest(root / "manifest.jsonl")
             if lab.split == args.split
         ]
+        if args.per_label:
+            labels = behaviours.stratified_sample(labels, args.per_label, args.seed)
+        labels.sort(key=lambda lab: lab.clip_id)
         if args.limit:
             labels = labels[: args.limit]
         client = OpenAICompatClient(
@@ -87,7 +120,7 @@ def main(argv: list[str] | None = None) -> None:
             api_key=os.environ.get(args.api_key_env, ""),
             max_side=args.max_side,
         )
-        vlm = CachedVLM(client, VLMCache(args.cache), args.mode)
+        rules = load_rules(args.rules)
         config = RunConfig(
             model=args.model,
             fps=args.fps,
@@ -97,18 +130,34 @@ def main(argv: list[str] | None = None) -> None:
             ask=args.ask,
             max_side=args.max_side,
             workers=args.workers,
+            per_label=args.per_label,
+            seed=args.seed,
             price_in_per_m=args.price_in,
             price_out_per_m=args.price_out,
         )
+        path = args.out / f"{resolve_config(config, rules, labels).digest()}.json"
+        if path.exists() and not args.overwrite:
+            raise SystemExit(f"{path} already exists; pass --overwrite or choose another --out")
+        vlm = CachedVLM(client, VLMCache(args.cache), args.mode)
+        started_at = datetime.now(UTC).isoformat(timespec="seconds")
+        start = time.perf_counter()
         result = run_pipeline(
             labels,
-            load_rules(args.rules),
+            rules,
             vlm,
             root,
             config,
             on_clip=lambda i, n: print(f"{i}/{n}", flush=True),
         )
-        path = args.out / f"{result.run_id}.json"
+        meta = RunMeta(
+            mode=args.mode,
+            model_calls=vlm.model_calls,
+            cache_hits=vlm.cache_hits,
+            started_at=started_at,
+            wall_s=round(time.perf_counter() - start, 1),
+            code_version=code_version(),
+        )
+        result = replace(result, meta=meta)
         save_run(result, path)
         print(f"saved {path} (mode={args.mode})")
     elif args.command == "report":
