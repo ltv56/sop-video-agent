@@ -2,9 +2,11 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from sop_video_agent.behaviours import ClipLabel
 from sop_video_agent.cache import CachedVLM, VLMCache
+from sop_video_agent.ingest import Frame, sample_frames
 from sop_video_agent.pipeline import RunConfig, run_pipeline, to_predictions
 from sop_video_agent.report import render_report
 from sop_video_agent.rules import Rule
@@ -136,3 +138,16 @@ def test_ask_all_uses_one_call_per_clip(sample_video: Path) -> None:
     assert by[("u", "R4")].flagged and not by[("u", "R1")].flagged
     report = render_report(run, boot_n=50)
     assert "ask all" in report and "max side 640" in report
+
+
+def test_each_clip_is_decoded_once(sample_video: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    decoded: list[Path] = []
+
+    def counting(path: Path, fps: float) -> list[Frame]:
+        decoded.append(path)
+        return sample_frames(path, fps)
+
+    monkeypatch.setattr("sop_video_agent.check.sample_frames", counting)
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
+    run_pipeline(labels(sample_video), RULES, RuleAwareVLM(), sample_video.parent, config)
+    assert len(decoded) == 2
