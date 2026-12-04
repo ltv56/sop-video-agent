@@ -152,3 +152,21 @@ def test_verify_command_replays_a_saved_run(sample_video: Path, tmp_path: Path) 
     VLMCache(tmp_path / "empty.sqlite")
     with pytest.raises(SystemExit, match="not in the cache"):
         cli.main([*argv, "--cache", str(tmp_path / "empty.sqlite")])
+
+
+def test_cache_merge_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from sop_video_agent.cache import VLMCache
+    from sop_video_agent.vlm import VLMResponse
+
+    VLMCache(tmp_path / "a.sqlite").put("k1", VLMResponse("x", 1, 1, 1.0))
+    VLMCache(tmp_path / "b.sqlite").put("k2", VLMResponse("y", 1, 1, 1.0))
+    into = tmp_path / "all.sqlite"
+    cli.main(
+        ["cache-merge", str(tmp_path / "a.sqlite"), str(tmp_path / "b.sqlite"), "--into", str(into)]
+    )
+    assert "added 1" in capsys.readouterr().out
+    assert VLMCache(into).get("k2") is not None
+
+    VLMCache(tmp_path / "c.sqlite").put("k1", VLMResponse("other", 1, 1, 1.0))
+    with pytest.raises(SystemExit, match="1 conflicting"):
+        cli.main(["cache-merge", str(tmp_path / "c.sqlite"), "--into", str(into)])

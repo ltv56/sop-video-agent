@@ -107,3 +107,20 @@ def test_max_side_resizes_and_only_changes_cache_params_when_not_default() -> No
     custom = OpenAICompatClient("http://x/v1", "m", max_side=1024)
     assert "max_side" not in default.params
     assert custom.params["max_side"] == 1024
+
+
+def test_cache_merge_adds_new_answers_and_keeps_ours_on_conflict(tmp_path: Path) -> None:
+    from sop_video_agent.cache import VLMCache
+
+    ours, theirs = VLMCache(tmp_path / "ours.sqlite"), VLMCache(tmp_path / "theirs.sqlite")
+    ours.put("same", VLMResponse("a", 1, 1, 1.0))
+    theirs.put("same", VLMResponse("a", 1, 1, 2.0))
+    ours.put("clash", VLMResponse("ours", 1, 1, 1.0))
+    theirs.put("clash", VLMResponse("theirs", 1, 1, 1.0))
+    theirs.put("new", VLMResponse("n", 1, 1, 1.0))
+
+    stats = ours.merge_from(tmp_path / "theirs.sqlite")
+    assert (stats.added, stats.same, stats.conflicts) == (1, 1, ["clash"])
+    assert ours.get("new") == VLMResponse("n", 1, 1, 1.0)
+    clash = ours.get("clash")
+    assert clash is not None and clash.text == "ours"
