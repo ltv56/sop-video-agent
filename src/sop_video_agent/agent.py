@@ -45,6 +45,7 @@ A2_PROMPT = "\n".join(
         "Check every rule with check_rule. When it reports a violation, call look with a "
         "question that would confirm or rule it out before you decide. Call report_violation "
         "only when the closer look confirms the violation.",
+        "You can call several tools in one turn, for example check_rule for every rule at once.",
         "When you are done, reply with one short sentence and no tool call.",
         "",
         "Rules:",

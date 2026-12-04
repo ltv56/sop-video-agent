@@ -241,7 +241,7 @@ def test_a2_confirms_a_violation_with_a_closer_look(wide_video: Path) -> None:
     )
     vlm = LookVLM()
     result = run_agent(chat, clip_tools(vlm, "a2", wide_video, 5.0), 8)
-    assert "look" in chat.seen[0][0]["content"]
+    assert "several tools in one turn" in chat.seen[0][0]["content"]
     r1, r4 = agent_results(result, RULES)
     assert r4.verdict.violation and not r1.verdict.violation
     assert sum(r.usage.calls for r in (r1, r4)) == 4 + 1 + 2
