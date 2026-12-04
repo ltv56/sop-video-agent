@@ -3,8 +3,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pytest
 
-from sop_video_agent.agent import ClipTools, agent_results, run_agent
+from sop_video_agent.agent import AGENTS, Clip, ClipTools, agent_results, run_agent, tool_specs
 from sop_video_agent.behaviours import ClipLabel
 from sop_video_agent.cache import CachedChat, CachedVLM, VLMCache
 from sop_video_agent.ingest import Frame
@@ -30,6 +31,13 @@ class FlagEverything:
         self.calls += 1
         answer = {"violation": True, "start_s": 1, "end_s": 2, "explanation": "three crates"}
         return VLMResponse(json.dumps(answer), 100, 10, 2.0)
+
+
+def clip_tools(
+    vlm: Any, version: str = "a1", video: Path = Path("unused.mp4"), duration: float = 9.5
+) -> ClipTools:
+    clip = Clip(video, duration, FRAMES, fps=1.0, max_side=640)
+    return ClipTools(vlm, RULES, clip, "v1", AGENTS[version])
 
 
 def call(name: str, **args: object) -> ToolCall:
@@ -59,7 +67,7 @@ def test_agent_reports_only_what_it_accepts() -> None:
         [call("report_violation", rule_id="R4", start_s=1, end_s=2, explanation="three crates")],
     )
     vlm = FlagEverything()
-    result = run_agent(chat, ClipTools(vlm, RULES, FRAMES, 1.0, "v1"), RULES, "a1", 9.5, 8)
+    result = run_agent(chat, clip_tools(vlm), 8)
 
     assert (len(result.steps), result.stopped, vlm.calls) == (3, "", 2)
     assert result.steps[0].tools[0].name == "check_rule"
@@ -77,7 +85,7 @@ def test_agent_reports_only_what_it_accepts() -> None:
 def test_agent_stops_at_the_step_limit_and_checks_a_rule_once() -> None:
     chat = ScriptedChat(*([call("check_rule", rule_id="R1")],) * 10)
     vlm = FlagEverything()
-    result = run_agent(chat, ClipTools(vlm, RULES, FRAMES, 1.0, "v1"), RULES, "a1", 9.5, 3)
+    result = run_agent(chat, clip_tools(vlm), 3)
     assert (len(result.steps), result.stopped, vlm.calls) == (3, "step limit", 1)
     assert not any(r.verdict.violation for r in agent_results(result, RULES))
 
@@ -90,9 +98,7 @@ def test_agent_gets_an_error_back_for_a_bad_tool_call() -> None:
         call("report_violation", rule_id="R1"),
     ]
     chat = ScriptedChat(bad)
-    result = run_agent(
-        chat, ClipTools(FlagEverything(), RULES, FRAMES, 1.0, "v1"), RULES, "a1", 1, 4
-    )
+    result = run_agent(chat, clip_tools(FlagEverything()), 4)
     errors = [json.loads(t.result) for t in result.steps[0].tools]
     assert all("error" in e for e in errors)
     assert result.stopped == ""
@@ -158,3 +164,84 @@ def test_report_describes_the_agent(sample_video: Path) -> None:
         "- agent `a1`: at most 4 steps per clip, 2.0 on average, 0 clips stopped at the limit"
         in text
     )
+
+
+class LookVLM:
+    """Answers grounding prompts with a box (or none) and other prompts with a sentence."""
+
+    model = "vlm"
+    params: dict[str, object] = {}
+
+    def __init__(self, box: str = "[154, 84, 231, 126]") -> None:
+        self.box = box
+        self.asked: list[tuple[list[tuple[int, ...]], str]] = []
+
+    def ask(self, images: list[np.ndarray], prompt: str) -> VLMResponse:
+        self.asked.append(([im.shape for im in images], prompt))
+        if "bbox_2d" in prompt:
+            text = '```json\n[{"bbox_2d": ' + self.box + ', "label": "door"}]\n```'
+            return VLMResponse(text, 300, 20, 1.0)
+        if "violation" in prompt:
+            return FlagEverything().ask(images, prompt)
+        return VLMResponse("The door is closed.", 500, 8, 2.0)
+
+
+def test_look_crops_to_the_target_at_full_resolution(wide_video: Path) -> None:
+    vlm = LookVLM()
+    tools = clip_tools(vlm, "a2", wide_video, 5.0)
+    step = tools.run(call("look", question="Is the door open?", target="cabinet door"))
+    found = json.loads(step.result)
+    assert found["region"] == [88, 0, 312, 180]
+    assert found["times_s"] == [0.0, 0.5, 1.5, 2.5, 3.0, 4.0]
+    assert found["answer"] == "The door is closed."
+    assert vlm.asked[0][0] == [(180, 320, 3)]
+    shapes, prompt = vlm.asked[1]
+    assert shapes == [(180, 224, 3)] * 6
+    assert "cropped around: cabinet door" in prompt
+    assert "Question: Is the door open?" in prompt
+    assert step.usage is not None
+    assert (step.usage.calls, step.usage.prompt_tokens) == (2, 800)
+
+
+def test_look_falls_back_to_whole_frames_and_keeps_times_inside_the_clip(
+    wide_video: Path,
+) -> None:
+    vlm = LookVLM(box="null")
+    tools = clip_tools(vlm, "a2", wide_video, 5.0)
+    step = tools.run(call("look", question="Off the lane?", start_s=24, end_s=36, target="worker"))
+    found = json.loads(step.result)
+    assert found["region"] == "not found; looked at whole frames"
+    assert all(0 <= t <= 5 for t in found["times_s"])
+    assert vlm.asked[1][0] == [(180, 320, 3)] * 6
+
+    short = json.loads(tools.run(call("look", question="?", start_s=1, end_s=2)).result)
+    assert short["times_s"] == pytest.approx([0.5, 1.0, 1.5, 2.0, 2.5])
+
+
+def test_looks_are_limited_per_clip(wide_video: Path) -> None:
+    tools = clip_tools(LookVLM(), "a2", wide_video, 5.0)
+    for _ in range(AGENTS["a2"].max_looks):
+        assert "answer" in json.loads(tools.run(call("look", question="?")).result)
+    assert "no looks left" in json.loads(tools.run(call("look", question="?")).result)["error"]
+    assert "question" in json.loads(tools.run(call("look")).result)["error"]
+
+
+def test_a1_keeps_its_two_tools() -> None:
+    names = [t["function"]["name"] for t in tool_specs(RULES, AGENTS["a1"].tools)]
+    assert names == ["check_rule", "report_violation"]
+    step = clip_tools(FlagEverything()).run(call("look", question="?"))
+    assert "unknown tool" in json.loads(step.result)["error"]
+
+
+def test_a2_confirms_a_violation_with_a_closer_look(wide_video: Path) -> None:
+    chat = ScriptedChat(
+        [call("check_rule", rule_id="R4")],
+        [call("look", question="How many crates?", target="forklift load")],
+        [call("report_violation", rule_id="R4", explanation="three crates seen up close")],
+    )
+    vlm = LookVLM()
+    result = run_agent(chat, clip_tools(vlm, "a2", wide_video, 5.0), 8)
+    assert "look" in chat.seen[0][0]["content"]
+    r1, r4 = agent_results(result, RULES)
+    assert r4.verdict.violation and not r1.verdict.violation
+    assert sum(r.usage.calls for r in (r1, r4)) == 4 + 1 + 2

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sop_video_agent import behaviours, chat_template
-from sop_video_agent.agent import AGENT_PROMPTS
+from sop_video_agent.agent import AGENTS
 from sop_video_agent.cache import CachedChat, CachedVLM, ReplayMiss, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
@@ -142,13 +142,16 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--per-label", type=int, default=0, help="at most N clips per class (0 = all)")
     run.add_argument("--seed", type=int, default=0, help="seed for --per-label and bootstrap CIs")
     run.add_argument("--limit", type=int, default=0)
+    run.add_argument(
+        "--clip", action="append", default=[], help="run only this clip id (repeatable)"
+    )
     run.add_argument("--fps", type=float, default=1.0)
     run.add_argument("--max-side", type=int, default=640)
     run.add_argument("--workers", type=int, default=1)
     run.add_argument("--ask", choices=["per-rule", "all"], default="per-rule")
     run.add_argument("--prompt", default="v1", choices=["v1", "v2", "v3"])
     run.add_argument(
-        "--agent", default="none", choices=["none", *AGENT_PROMPTS], help="agent prompt version"
+        "--agent", default="none", choices=["none", *AGENTS], help="agent prompt version"
     )
     run.add_argument("--max-steps", type=int, default=12, help="agent model turns per clip")
     run.add_argument("--max-frames", type=int, default=8)
@@ -218,6 +221,11 @@ def main(argv: list[str] | None = None) -> None:
         if args.per_label:
             labels = behaviours.stratified_sample(labels, args.per_label, args.seed)
         labels.sort(key=lambda lab: lab.clip_id)
+        if args.clip:
+            missing = sorted(set(args.clip) - {lab.clip_id for lab in labels})
+            if missing:
+                raise SystemExit(f"not among the selected clips: {', '.join(missing)}")
+            labels = [lab for lab in labels if lab.clip_id in set(args.clip)]
         if args.limit:
             labels = labels[: args.limit]
         client = OpenAICompatClient(
