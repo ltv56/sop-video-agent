@@ -8,7 +8,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sop_video_agent import behaviours
-from sop_video_agent.cache import CachedVLM, ReplayMiss, VLMCache
+from sop_video_agent.agent import AGENT_PROMPTS
+from sop_video_agent.cache import CachedChat, CachedVLM, ReplayMiss, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
@@ -22,7 +23,7 @@ from sop_video_agent.pipeline import (
     verify_run,
 )
 from sop_video_agent.recall import Query, recall_at_k
-from sop_video_agent.report import render_comparison, render_report
+from sop_video_agent.report import render_comparison, render_report, render_trace
 from sop_video_agent.results import publish
 from sop_video_agent.rules import load_rules
 from sop_video_agent.truth import TruthTable, build_truth, load_truth, save_truth
@@ -51,9 +52,11 @@ def verify_saved_run(run_file: Path, cache: Path, rules_file: Path, root: Path) 
     saved = load_run(run_file)
     cfg = saved.config
     client = OpenAICompatClient("http://replay.invalid/v1", cfg.model, max_side=cfg.max_side)
-    vlm = CachedVLM(client, VLMCache(cache), "replay")
+    store = VLMCache(cache)
+    vlm = CachedVLM(client, store, "replay")
+    chat = CachedChat(client, store, "replay")
     try:
-        problems = verify_run(saved, load_rules(rules_file), vlm, root)
+        problems = verify_run(saved, load_rules(rules_file), vlm, root, chat=chat)
     except ReplayMiss as err:
         raise SystemExit(f"an answer of run {saved.run_id} is not in the cache: {err}") from err
     except ValueError as err:
@@ -144,6 +147,10 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--workers", type=int, default=1)
     run.add_argument("--ask", choices=["per-rule", "all"], default="per-rule")
     run.add_argument("--prompt", default="v1", choices=["v1", "v2", "v3"])
+    run.add_argument(
+        "--agent", default="none", choices=["none", *AGENT_PROMPTS], help="agent prompt version"
+    )
+    run.add_argument("--max-steps", type=int, default=12, help="agent model turns per clip")
     run.add_argument("--max-frames", type=int, default=8)
     run.add_argument("--mode", choices=["record", "replay"], default="record")
     run.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
@@ -169,6 +176,10 @@ def main(argv: list[str] | None = None) -> None:
     compare.add_argument("candidate", type=Path)
     compare.add_argument("--labels", type=Path, help="per-video label table (sva labels)")
 
+    trace = sub.add_parser("trace", help="show what the agent did on one clip")
+    trace.add_argument("run_file", type=Path)
+    trace.add_argument("clip_id")
+
     report = sub.add_parser("report", help="render a markdown report from a saved run")
     report.add_argument("run_file", type=Path)
     report.add_argument("--out", type=Path, help="folder for the report (default: next to the run)")
@@ -193,6 +204,8 @@ def main(argv: list[str] | None = None) -> None:
         built.save(index_path)
         print(f"indexed {len(labels)} clips")
     elif args.command == "run":
+        if args.agent != "none" and args.ask == "all":
+            raise SystemExit("the agent checks rules one at a time; drop --ask all")
         labels = [
             lab
             for lab in behaviours.read_manifest(root / "manifest.jsonl")
@@ -223,11 +236,15 @@ def main(argv: list[str] | None = None) -> None:
             seed=args.seed,
             price_in_per_m=args.price_in,
             price_out_per_m=args.price_out,
+            agent=args.agent,
+            max_steps=args.max_steps if args.agent != "none" else 0,
         )
         path = args.out / f"{resolve_config(config, rules, labels).digest()}.json"
         if path.exists() and not args.overwrite:
             raise SystemExit(f"{path} already exists; pass --overwrite or choose another --out")
-        vlm = CachedVLM(client, VLMCache(args.cache), args.mode)
+        store = VLMCache(args.cache)
+        vlm = CachedVLM(client, store, args.mode)
+        chat = CachedChat(client, store, args.mode)
         started_at = datetime.now(UTC).isoformat(timespec="seconds")
         start = time.perf_counter()
         result = run_pipeline(
@@ -237,11 +254,12 @@ def main(argv: list[str] | None = None) -> None:
             root,
             config,
             on_clip=lambda i, n: print(f"{i}/{n}", flush=True),
+            chat=chat,
         )
         meta = RunMeta(
             mode=args.mode,
-            model_calls=vlm.model_calls,
-            cache_hits=vlm.cache_hits,
+            model_calls=vlm.model_calls + chat.model_calls,
+            cache_hits=vlm.cache_hits + chat.cache_hits,
             started_at=started_at,
             wall_s=round(time.perf_counter() - start, 1),
             code_version=code_version(),
@@ -259,6 +277,12 @@ def main(argv: list[str] | None = None) -> None:
         target = out / f"{args.run_file.stem}.md"
         target.write_text(text, encoding="utf-8")
         print(text)
+    elif args.command == "trace":
+        run_file = load_run(args.run_file)
+        try:
+            print(render_trace(run_file, args.clip_id), end="")
+        except KeyError as err:
+            raise SystemExit(f"clip {args.clip_id} is not in run {run_file.run_id}") from err
     elif args.command == "eval":
         publish(args.results, args.readme)
         print(f"rendered {args.results} and {args.readme}")

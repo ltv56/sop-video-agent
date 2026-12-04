@@ -2,7 +2,7 @@ import base64
 import io
 import time
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 import numpy as np
@@ -25,6 +25,39 @@ class VLMClient(Protocol):
     params: dict[str, object]
 
     def ask(self, images: Images, prompt: str) -> VLMResponse: ...
+
+
+# OpenAI chat format: plain JSON dicts, sent and cached as they are.
+Message = dict[str, Any]
+Tool = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: str
+
+
+@dataclass(frozen=True)
+class ChatResponse:
+    text: str
+    tool_calls: list[ToolCall]
+    prompt_tokens: int
+    completion_tokens: int
+    latency_s: float
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "ChatResponse":
+        calls = [ToolCall(**c) for c in data["tool_calls"]]
+        return cls(**{**data, "tool_calls": calls})
+
+
+class ChatClient(Protocol):
+    model: str
+    params: dict[str, object]
+
+    def chat(self, messages: list[Message], tools: list[Tool]) -> ChatResponse: ...
 
 
 DEFAULT_MAX_SIDE = 640
@@ -68,17 +101,7 @@ class OpenAICompatClient:
             for img in images
         ]
         content.append({"type": "text", "text": prompt})
-        payload = {
-            "model": self.model,
-            "messages": [{"role": "user", "content": content}],
-            "max_tokens": self.params["max_tokens"],
-            "temperature": self.params["temperature"],
-        }
-        start = time.perf_counter()
-        res = self._http.post("/chat/completions", json=payload)
-        res.raise_for_status()
-        latency = time.perf_counter() - start
-        data = res.json()
+        data, latency = self._post([{"role": "user", "content": content}])
         usage = data.get("usage", {})
         return VLMResponse(
             text=data["choices"][0]["message"]["content"],
@@ -86,3 +109,36 @@ class OpenAICompatClient:
             completion_tokens=int(usage.get("completion_tokens", 0)),
             latency_s=latency,
         )
+
+    def chat(self, messages: list[Message], tools: list[Tool]) -> ChatResponse:
+        data, latency = self._post(messages, tools)
+        message = data["choices"][0]["message"]
+        calls = [
+            ToolCall(c["id"], c["function"]["name"], c["function"]["arguments"])
+            for c in message.get("tool_calls") or []
+        ]
+        usage = data.get("usage", {})
+        return ChatResponse(
+            text=message.get("content") or "",
+            tool_calls=calls,
+            prompt_tokens=int(usage.get("prompt_tokens", 0)),
+            completion_tokens=int(usage.get("completion_tokens", 0)),
+            latency_s=latency,
+        )
+
+    def _post(
+        self, messages: list[Message], tools: list[Tool] | None = None
+    ) -> tuple[dict[str, Any], float]:
+        payload: dict[str, object] = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": self.params["max_tokens"],
+            "temperature": self.params["temperature"],
+        }
+        if tools:
+            payload["tools"] = tools
+        start = time.perf_counter()
+        res = self._http.post("/chat/completions", json=payload)
+        res.raise_for_status()
+        data: dict[str, Any] = res.json()
+        return data, time.perf_counter() - start

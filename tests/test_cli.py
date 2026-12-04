@@ -215,3 +215,38 @@ def test_report_can_score_with_a_label_table(tmp_path: Path) -> None:
     )
     cli.main(["report", str(tmp_path / "abc.json"), "--labels", str(tmp_path / "l.jsonl")])
     assert "labels: per video" in (tmp_path / "abc.md").read_text(encoding="utf-8")
+
+
+def test_agent_options_reach_the_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    cfg = run_cli(monkeypatch, tmp_path, "--agent", "a1", "--max-steps", "5").configs[0]
+    assert (cfg.agent, cfg.max_steps) == ("a1", 5)
+    plain = run_cli(monkeypatch, tmp_path, "--max-steps", "5", "--overwrite").configs[0]
+    assert (plain.agent, plain.max_steps) == ("none", 0)
+    with pytest.raises(SystemExit, match="ask all"):
+        run_cli(monkeypatch, tmp_path, "--agent", "a1", "--ask", "all")
+
+
+def test_trace_command_shows_the_agent_steps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from sop_video_agent.agent import Step, ToolStep
+    from sop_video_agent.check import Usage
+    from sop_video_agent.pipeline import save_run
+
+    label = ClipLabel("c1", "c1.mp4", "test", "Safe Carrying", "R4", False)
+    steps = [
+        Step(
+            "",
+            [ToolStep("check_rule", '{"rule_id": "R4"}', '{"violation": false}')],
+            Usage(1, 1, 1.0),
+        ),
+        Step("nothing wrong", [], Usage(1, 1, 1.0)),
+    ]
+    config = RunConfig(model="m", fps=1.0, max_frames=8, split="test", agent="a1", max_steps=4)
+    save_run(RunResult("abc", config, [ClipRun(label, 5.0, [], steps)]), tmp_path / "abc.json")
+    cli.main(["trace", str(tmp_path / "abc.json"), "c1"])
+    out = capsys.readouterr().out
+    assert 'check_rule({"rule_id": "R4"}) -> {"violation": false}' in out
+    assert "2. model (1.0 s): nothing wrong" in out
+    with pytest.raises(SystemExit, match="zz is not in run abc"):
+        cli.main(["trace", str(tmp_path / "abc.json"), "zz"])

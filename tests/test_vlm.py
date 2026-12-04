@@ -1,12 +1,13 @@
 import json
 from pathlib import Path
+from typing import Any
 
 import httpx
 import numpy as np
 import pytest
 
-from sop_video_agent.cache import CachedVLM, ReplayMiss, VLMCache
-from sop_video_agent.vlm import OpenAICompatClient, VLMResponse
+from sop_video_agent.cache import CachedChat, CachedVLM, ReplayMiss, VLMCache
+from sop_video_agent.vlm import ChatResponse, OpenAICompatClient, ToolCall, VLMResponse
 
 IMG = np.zeros((8, 8, 3), np.uint8)
 
@@ -124,3 +125,54 @@ def test_cache_merge_adds_new_answers_and_keeps_ours_on_conflict(tmp_path: Path)
     assert ours.get("new") == VLMResponse("n", 1, 1, 1.0)
     clash = ours.get("clash")
     assert clash is not None and clash.text == "ours"
+
+
+TOOLS = [{"type": "function", "function": {"name": "check_rule", "parameters": {}}}]
+MESSAGES = [{"role": "user", "content": "check the clip"}]
+
+
+def test_chat_sends_tools_and_reads_tool_calls() -> None:
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content))
+        function = {"name": "check_rule", "arguments": '{"rule_id": "R1"}'}
+        call = {"id": "c1", "type": "function", "function": function}
+        message = {"role": "assistant", "content": None, "tool_calls": [call]}
+        usage = {"prompt_tokens": 30, "completion_tokens": 7}
+        return httpx.Response(200, json={"choices": [{"message": message}], "usage": usage})
+
+    client = OpenAICompatClient("http://x/v1", "m", transport=httpx.MockTransport(handler))
+    res = client.chat(MESSAGES, TOOLS)
+    assert seen["tools"] == TOOLS and seen["messages"] == MESSAGES
+    assert res.text == ""
+    assert res.tool_calls == [ToolCall("c1", "check_rule", '{"rule_id": "R1"}')]
+    assert (res.prompt_tokens, res.completion_tokens) == (30, 7)
+
+
+class CountingChat:
+    model = "fake"
+    params: dict[str, object] = {"temperature": 0.0}
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ChatResponse:
+        self.calls += 1
+        return ChatResponse("ok", [ToolCall("c", "check_rule", "{}")], 10, 2, 0.5)
+
+
+def test_cached_chat_records_then_replays(tmp_path: Path) -> None:
+    path = tmp_path / "c.sqlite"
+    inner = CountingChat()
+    recorder = CachedChat(inner, VLMCache(path), mode="record")
+    first = recorder.chat(MESSAGES, TOOLS)
+    assert recorder.chat(MESSAGES, TOOLS) == first
+    assert (inner.calls, recorder.model_calls, recorder.cache_hits) == (1, 1, 1)
+
+    replay = CachedChat(CountingChat(), VLMCache(path), mode="replay")
+    assert replay.chat(MESSAGES, TOOLS) == first
+    with pytest.raises(ReplayMiss):
+        replay.chat(MESSAGES, [])
+    with pytest.raises(ReplayMiss):
+        replay.chat([*MESSAGES, {"role": "user", "content": "again"}], TOOLS)
