@@ -90,3 +90,22 @@ def test_publish_needs_the_readme_markers(sample_video: Path, tmp_path: Path) ->
     readme.write_text("# Title\n", encoding="utf-8")
     with pytest.raises(ValueError, match="results:begin"):
         publish(results, readme, boot_n=50)
+
+
+def test_publish_scores_with_the_label_table(sample_video: Path, tmp_path: Path) -> None:
+    from sop_video_agent.truth import TruthTable, VideoTruth, save_truth
+
+    results, readme, a, b = setup(sample_video, tmp_path)
+    videos = [
+        VideoTruth("v1", ["u"], "train", ["Carrying Overload with Forklift"], {"R4": True}),
+        VideoTruth("v2", ["s"], "train", ["Safe Carrying"], {"R4": False}),
+    ]
+    save_truth(videos, tmp_path / "eval" / "labels.jsonl")
+    (results / "benchmark.yaml").write_text(
+        f'labels: "../eval/labels.jsonl"\nruns: ["{a}"]\n', encoding="utf-8"
+    )
+    publish(results, readme, boot_n=50)
+    text = readme.read_text(encoding="utf-8")
+    assert f"[eval/labels.jsonl](eval/labels.jsonl) `{TruthTable(videos).digest()}`" in text
+    assert "| 2 dev videos |" in text
+    assert "labels: per video" in (results / f"{a}.md").read_text(encoding="utf-8")

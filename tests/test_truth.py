@@ -83,3 +83,26 @@ def test_scoring_needs_every_clip_in_the_table(table: TruthTable) -> None:
     run.clips.append(ClipRun(stray, 5.0, []))
     with pytest.raises(ValueError, match="zz"):
         score_run(run, table)
+
+
+def test_report_scores_against_the_label_table(table: TruthTable) -> None:
+    from sop_video_agent.report import render_report
+
+    run = run_over("train", {"a1": True, "b1": True, "e1": False})
+    single = render_report(run, boot_n=20)
+    assert "labels: one per clip" in single
+    assert "| R2 | 1 | 1 | 0 |" in single
+
+    joined = render_report(run, boot_n=20, truth=table)
+    assert f"labels: per video, table `{table.digest()}`: 2 videos scored" in joined
+    assert "copies folded 1" in joined
+    assert "| R2 | 1 | 0 | 0 |" in joined
+
+
+def test_comparison_uses_the_label_table(table: TruthTable) -> None:
+    from sop_video_agent.report import compare_metrics
+
+    a = run_over("train", {"a1": False, "b1": False, "e1": False})
+    b = run_over("train", {"a1": True, "b1": True, "e1": False})
+    r2_recall = {m.name: m for m in compare_metrics(a, b, boot_n=20, truth=table)}["R2 recall"]
+    assert (r2_recall.a, r2_recall.b) == (0.0, 1.0)

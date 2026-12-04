@@ -25,7 +25,7 @@ from sop_video_agent.recall import Query, recall_at_k
 from sop_video_agent.report import render_comparison, render_report
 from sop_video_agent.results import publish
 from sop_video_agent.rules import load_rules
-from sop_video_agent.truth import build_truth, save_truth
+from sop_video_agent.truth import TruthTable, build_truth, load_truth, save_truth
 from sop_video_agent.vlm import OpenAICompatClient
 
 DEFAULT_ROOT = Path("data/behaviours")
@@ -99,6 +99,14 @@ def build_label_table(root: Path, out: Path) -> None:
     print(f"wrote {out}")
 
 
+def read_labels(path: Path | None) -> TruthTable | None:
+    if path is None:
+        return None
+    if not path.exists():
+        raise SystemExit(f"no label table at {path}; build it with sva labels")
+    return load_truth(path)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="sva")
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
@@ -159,10 +167,12 @@ def main(argv: list[str] | None = None) -> None:
     compare = sub.add_parser("compare", help="paired comparison of two saved runs")
     compare.add_argument("baseline", type=Path)
     compare.add_argument("candidate", type=Path)
+    compare.add_argument("--labels", type=Path, help="per-video label table (sva labels)")
 
     report = sub.add_parser("report", help="render a markdown report from a saved run")
     report.add_argument("run_file", type=Path)
     report.add_argument("--out", type=Path, help="folder for the report (default: next to the run)")
+    report.add_argument("--labels", type=Path, help="per-video label table (sva labels)")
 
     evaluate = sub.add_parser("eval", help="render published results and the README table")
     evaluate.add_argument("--results", type=Path, default=Path("results"))
@@ -240,7 +250,10 @@ def main(argv: list[str] | None = None) -> None:
         save_run(result, path)
         print(f"saved {path} (mode={args.mode})")
     elif args.command == "report":
-        text = render_report(load_run(args.run_file))
+        try:
+            text = render_report(load_run(args.run_file), truth=read_labels(args.labels))
+        except ValueError as err:
+            raise SystemExit(f"cannot report: {err}") from err
         out: Path = args.out or args.run_file.parent
         out.mkdir(parents=True, exist_ok=True)
         target = out / f"{args.run_file.stem}.md"
@@ -255,7 +268,9 @@ def main(argv: list[str] | None = None) -> None:
         merge_caches(args.sources, args.into)
     elif args.command == "compare":
         try:
-            text = render_comparison(load_run(args.baseline), load_run(args.candidate))
+            text = render_comparison(
+                load_run(args.baseline), load_run(args.candidate), truth=read_labels(args.labels)
+            )
         except ValueError as err:
             raise SystemExit(f"cannot compare: {err}") from err
         print(text, end="")
