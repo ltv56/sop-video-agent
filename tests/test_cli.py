@@ -5,7 +5,7 @@ import pytest
 
 from sop_video_agent import cli
 from sop_video_agent.behaviours import ClipLabel
-from sop_video_agent.pipeline import RunConfig, RunResult, resolve_config
+from sop_video_agent.pipeline import ClipRun, RunConfig, RunResult, resolve_config
 
 
 class FakePipeline:
@@ -82,3 +82,14 @@ def test_run_refuses_to_overwrite_a_saved_run(
         run_cli(monkeypatch, tmp_path, "--mode", "replay")
     assert saved.read_text(encoding="utf-8") == before
     assert run_cli(monkeypatch, tmp_path, "--overwrite").configs
+
+
+def test_compare_rejects_runs_over_different_clips(tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import save_run
+
+    config = RunConfig(model="m", fps=1.0, max_frames=8, split="test")
+    for name, clip in (("a", "c1"), ("b", "c2")):
+        label = ClipLabel(clip, f"{clip}.mp4", "test", "Safe Carrying", "R4", False)
+        save_run(RunResult(name, config, [ClipRun(label, 5.0, [])]), tmp_path / f"{name}.json")
+    with pytest.raises(SystemExit, match="same clips"):
+        cli.main(["compare", str(tmp_path / "a.json"), str(tmp_path / "b.json")])

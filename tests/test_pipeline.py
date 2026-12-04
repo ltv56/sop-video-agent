@@ -233,3 +233,17 @@ def test_report_says_where_answers_came_from(sample_video: Path) -> None:
     replayed = render_report(replace(run, meta=RunMeta(mode="replay", cache_hits=4)), boot_n=20)
     assert "answers: 0 from the model, 4 from the cache (mode replay)" in replayed
     assert "Throughput" not in replayed
+
+
+def test_comparison_lists_changed_settings_and_verdicts(sample_video: Path) -> None:
+    from sop_video_agent.report import render_comparison
+
+    clips = labels(sample_video)
+    a_cfg = RunConfig(model="fake", fps=1.0, max_frames=3, split="test")
+    b_cfg = RunConfig(model="fake", fps=1.0, max_frames=3, split="test", max_side=1024)
+    a = run_pipeline(clips, RULES, RuleAwareVLM(), sample_video.parent, a_cfg)
+    b = run_pipeline(clips, RULES, RuleAwareVLM(), sample_video.parent, b_cfg)
+    text = render_comparison(a, b, boot_n=50)
+    assert f"{a.run_id} → {b.run_id}" in text
+    assert "max_side: 640 → 1024" in text
+    assert "| R4 F1 |" in text and "no clear difference" in text
