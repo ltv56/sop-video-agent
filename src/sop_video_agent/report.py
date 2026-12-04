@@ -46,11 +46,11 @@ def summarize_usage(run: RunResult) -> UsageSummary:
     )
 
 
-def _ci(lo: float, hi: float, sign: bool = False) -> str:
+def format_ci(lo: float, hi: float, sign: bool = False) -> str:
     return f"[{lo:+.2f}, {hi:+.2f}]" if sign else f"[{lo:.2f}, {hi:.2f}]"
 
 
-def _metric(rid: str, field: str) -> Metric:
+def rule_metric(rid: str, field: str) -> Metric:
     def fn(ps: Sequence[Prediction]) -> float:
         return float(getattr(rule_metrics(ps, rid), field))
 
@@ -96,17 +96,17 @@ def render_report(run: RunResult, boot_n: int = 1000) -> str:
     ]
     for rid in rule_ids:
         m = rule_metrics(preds, rid)
-        p_ci = bootstrap_metric(preds, _metric(rid, "precision"), boot_n, seed)
-        r_ci = bootstrap_metric(preds, _metric(rid, "recall"), boot_n, seed)
+        p_ci = bootstrap_metric(preds, rule_metric(rid, "precision"), boot_n, seed)
+        r_ci = bootstrap_metric(preds, rule_metric(rid, "recall"), boot_n, seed)
         lines.append(
-            f"| {rid} | {m.tp} | {m.fp} | {m.fn} | {m.precision:.2f} {_ci(*p_ci)} "
-            f"| {m.recall:.2f} {_ci(*r_ci)} | {m.f1:.2f} |"
+            f"| {rid} | {m.tp} | {m.fp} | {m.fn} | {m.precision:.2f} {format_ci(*p_ci)} "
+            f"| {m.recall:.2f} {format_ci(*r_ci)} | {m.f1:.2f} |"
         )
 
     far = false_alarm_rate(preds)
     far_ci = bootstrap_metric(preds, false_alarm_rate, boot_n, seed)
     n_clean = sum(not c.label.violation for c in run.clips)
-    lines += ["", f"False-alarm rate on clean clips: {far:.2f} {_ci(*far_ci)} (N={n_clean})"]
+    lines += ["", f"False-alarm rate on clean clips: {far:.2f} {format_ci(*far_ci)} (N={n_clean})"]
 
     use = summarize_usage(run)
     parse_errors = sum(r.verdict.parse_error for c in run.clips for r in c.results)
@@ -129,33 +129,60 @@ def render_report(run: RunResult, boot_n: int = 1000) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_comparison(a: RunResult, b: RunResult, boot_n: int = 1000) -> str:
+@dataclass(frozen=True)
+class MetricChange:
+    name: str
+    a: float
+    b: float
+    diff: float
+    lo: float
+    hi: float
+    change: str
+
+    def describe(self) -> str:
+        return f"{self.name} ({self.diff:+.2f} {format_ci(self.lo, self.hi, sign=True)})"
+
+
+def compare_metrics(a: RunResult, b: RunResult, boot_n: int = 1000) -> list[MetricChange]:
     if {c.label.clip_id for c in a.clips} != {c.label.clip_id for c in b.clips}:
         raise ValueError("paired comparison needs two runs over the same clips")
     pa, pb = to_predictions(a), to_predictions(b)
-    seed = a.config.seed
+    rows: list[tuple[str, Metric, bool]] = []
+    for rid in sorted({p.rule_id for p in [*pa, *pb]}):
+        for name in ("precision", "recall", "F1"):
+            rows.append((f"{rid} {name}", rule_metric(rid, name.lower()), True))
+    rows.append(("false-alarm rate", false_alarm_rate, False))
+    out = []
+    for name, fn, higher in rows:
+        diff, lo, hi = paired_bootstrap(pa, pb, fn, boot_n, a.config.seed)
+        out.append(MetricChange(name, fn(pa), fn(pb), diff, lo, hi, verdict(lo, hi, higher)))
+    return out
+
+
+def changed_settings(a: RunResult, b: RunResult) -> list[str]:
     ca, cb = asdict(a.config), asdict(b.config)
-    changed = [f"{k}: {ca.get(k)} → {cb.get(k)}" for k in sorted(ca) if ca.get(k) != cb.get(k)]
+
+    def show(value: object) -> str:
+        return "not recorded" if value == "" else str(value)
+
+    return [f"{k} {show(ca[k])} → {show(cb[k])}" for k in sorted(ca) if ca[k] != cb[k]]
+
+
+def render_comparison(a: RunResult, b: RunResult, boot_n: int = 1000) -> str:
+    changed = changed_settings(a, b)
     lines = [
         f"# Compare {a.run_id} → {b.run_id}",
         "",
-        f"- clips: {len(a.clips)}, paired bootstrap over clips ({boot_n} resamples, seed {seed})",
+        f"- clips: {len(a.clips)}, paired bootstrap over clips "
+        f"({boot_n} resamples, seed {a.config.seed})",
         "- changed: " + ("; ".join(changed) if changed else "nothing"),
         "",
         "| Metric | A | B | B − A (95% CI) | Change |",
         "| --- | --- | --- | --- | --- |",
     ]
-    rows: list[tuple[str, Metric, bool]] = []
-    for rid in sorted({p.rule_id for p in [*pa, *pb]}):
-        for name in ("precision", "recall", "F1"):
-            rows.append((f"{rid} {name}", _metric(rid, name.lower()), True))
-    rows.append(("False-alarm rate", false_alarm_rate, False))
-    for name, fn, higher in rows:
-        diff, lo, hi = paired_bootstrap(pa, pb, fn, boot_n, seed)
-        lines.append(
-            f"| {name} | {fn(pa):.2f} | {fn(pb):.2f} | {diff:+.2f} {_ci(lo, hi, sign=True)} "
-            f"| {verdict(lo, hi, higher)} |"
-        )
+    for m in compare_metrics(a, b, boot_n):
+        ci = format_ci(m.lo, m.hi, sign=True)
+        lines.append(f"| {m.name} | {m.a:.2f} | {m.b:.2f} | {m.diff:+.2f} {ci} | {m.change} |")
     ua, ub = summarize_usage(a), summarize_usage(b)
     lines += [
         "",
