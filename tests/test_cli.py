@@ -250,3 +250,20 @@ def test_trace_command_shows_the_agent_steps(
     assert "2. model (1.0 s): nothing wrong" in out
     with pytest.raises(SystemExit, match="zz is not in run abc"):
         cli.main(["trace", str(tmp_path / "abc.json"), "zz"])
+
+
+def test_chat_template_command_adds_tools_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sop_video_agent import chat_template
+
+    monkeypatch.setattr(chat_template, "read_chat_template", lambda model: "{{ messages }}")
+    out = tmp_path / "t.jinja"
+    cli.main(["chat-template", "--model", "org/vl", "--out", str(out)])
+    assert out.read_text(encoding="utf-8") == chat_template.with_tools("{{ messages }}")
+
+    monkeypatch.setattr(
+        chat_template, "read_chat_template", lambda model: "{% if tools %}{% endif %}"
+    )
+    with pytest.raises(SystemExit, match="already handles tools"):
+        cli.main(["chat-template", "--model", "org/text", "--out", str(out)])
