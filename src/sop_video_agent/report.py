@@ -1,20 +1,56 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 
 from sop_video_agent.eval import (
+    Metric,
     Prediction,
     bootstrap_metric,
     false_alarm_rate,
+    paired_bootstrap,
     percentile,
     rule_metrics,
+    verdict,
 )
 from sop_video_agent.pipeline import RunMeta, RunResult, to_predictions
 
 
-def _ci(lo: float, hi: float) -> str:
-    return f"[{lo:.2f}, {hi:.2f}]"
+@dataclass(frozen=True)
+class UsageSummary:
+    p50_s: float
+    p95_s: float
+    calls_per_hour: float
+    tokens_in: int
+    tokens_out: int
+    video_s: float
+
+    @property
+    def hours(self) -> float:
+        return self.video_s / 3600
+
+    @property
+    def tokens_per_hour(self) -> float:
+        return (self.tokens_in + self.tokens_out) / self.hours
 
 
-def _metric(rid: str, field: str) -> Callable[[Sequence[Prediction]], float]:
+def summarize_usage(run: RunResult) -> UsageSummary:
+    usages = [r.usage for c in run.clips for r in c.results]
+    clip_latency = [sum(r.usage.latency_s for r in c.results) for c in run.clips]
+    video_s = sum(c.duration_s for c in run.clips)
+    return UsageSummary(
+        p50_s=percentile(clip_latency, 50),
+        p95_s=percentile(clip_latency, 95),
+        calls_per_hour=sum(u.calls for u in usages) / (video_s / 3600),
+        tokens_in=sum(u.prompt_tokens for u in usages),
+        tokens_out=sum(u.completion_tokens for u in usages),
+        video_s=video_s,
+    )
+
+
+def _ci(lo: float, hi: float, sign: bool = False) -> str:
+    return f"[{lo:+.2f}, {hi:+.2f}]" if sign else f"[{lo:.2f}, {hi:.2f}]"
+
+
+def _metric(rid: str, field: str) -> Metric:
     def fn(ps: Sequence[Prediction]) -> float:
         return float(getattr(rule_metrics(ps, rid), field))
 
@@ -72,31 +108,61 @@ def render_report(run: RunResult, boot_n: int = 1000) -> str:
     n_clean = sum(not c.label.violation for c in run.clips)
     lines += ["", f"False-alarm rate on clean clips: {far:.2f} {_ci(*far_ci)} (N={n_clean})"]
 
-    clip_latency = [sum(r.usage.latency_s for r in c.results) for c in run.clips]
-    calls = sum(r.usage.calls for c in run.clips for r in c.results)
-    tokens_in = sum(r.usage.prompt_tokens for c in run.clips for r in c.results)
-    tokens_out = sum(r.usage.completion_tokens for c in run.clips for r in c.results)
-    video_s = sum(c.duration_s for c in run.clips)
-    hours = video_s / 3600
+    use = summarize_usage(run)
     parse_errors = sum(r.verdict.parse_error for c in run.clips for r in c.results)
-    lines += [
-        "",
-        f"Latency per clip: p50 {percentile(clip_latency, 50):.2f}s, "
-        f"p95 {percentile(clip_latency, 95):.2f}s",
-    ]
+    lines += ["", f"Latency per clip: p50 {use.p50_s:.2f}s, p95 {use.p95_s:.2f}s"]
     if meta.mode and meta.cache_hits == 0 and meta.wall_s > 0:
         lines.append(
-            f"Throughput: {video_s / meta.wall_s:.2f} s of video per second "
+            f"Throughput: {use.video_s / meta.wall_s:.2f} s of video per second "
             f"({meta.wall_s / 60:.1f} min wall clock)"
         )
     lines += [
-        f"Model calls per video-hour: {calls / hours:.0f}; "
-        f"tokens per video-hour: {(tokens_in + tokens_out) / hours:.0f}",
+        f"Model calls per video-hour: {use.calls_per_hour:.0f}; "
+        f"tokens per video-hour: {use.tokens_per_hour:.0f}",
         f"Unparseable verdicts: {parse_errors} of {sum(len(c.results) for c in run.clips)}",
     ]
-    cost = (tokens_in * cfg.price_in_per_m + tokens_out * cfg.price_out_per_m) / 1e6
+    cost = (use.tokens_in * cfg.price_in_per_m + use.tokens_out * cfg.price_out_per_m) / 1e6
     if cfg.price_in_per_m or cfg.price_out_per_m:
-        lines.append(f"Cost per video-hour: ${cost / hours:.2f} (reference prices)")
+        lines.append(f"Cost per video-hour: ${cost / use.hours:.2f} (reference prices)")
     else:
         lines.append("Cost per video-hour: n/a (no reference price set)")
+    return "\n".join(lines) + "\n"
+
+
+def render_comparison(a: RunResult, b: RunResult, boot_n: int = 1000) -> str:
+    if {c.label.clip_id for c in a.clips} != {c.label.clip_id for c in b.clips}:
+        raise ValueError("paired comparison needs two runs over the same clips")
+    pa, pb = to_predictions(a), to_predictions(b)
+    seed = a.config.seed
+    ca, cb = asdict(a.config), asdict(b.config)
+    changed = [f"{k}: {ca.get(k)} → {cb.get(k)}" for k in sorted(ca) if ca.get(k) != cb.get(k)]
+    lines = [
+        f"# Compare {a.run_id} → {b.run_id}",
+        "",
+        f"- clips: {len(a.clips)}, paired bootstrap over clips ({boot_n} resamples, seed {seed})",
+        "- changed: " + ("; ".join(changed) if changed else "nothing"),
+        "",
+        "| Metric | A | B | B − A (95% CI) | Change |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    rows: list[tuple[str, Metric, bool]] = []
+    for rid in sorted({p.rule_id for p in [*pa, *pb]}):
+        for name in ("precision", "recall", "F1"):
+            rows.append((f"{rid} {name}", _metric(rid, name.lower()), True))
+    rows.append(("False-alarm rate", false_alarm_rate, False))
+    for name, fn, higher in rows:
+        diff, lo, hi = paired_bootstrap(pa, pb, fn, boot_n, seed)
+        lines.append(
+            f"| {name} | {fn(pa):.2f} | {fn(pb):.2f} | {diff:+.2f} {_ci(lo, hi, sign=True)} "
+            f"| {verdict(lo, hi, higher)} |"
+        )
+    ua, ub = summarize_usage(a), summarize_usage(b)
+    lines += [
+        "",
+        f"Latency per clip, p50: {ua.p50_s:.2f}s → {ub.p50_s:.2f}s "
+        f"({a.config.workers} → {b.config.workers} clips in parallel)",
+        f"Tokens per video-hour: {ua.tokens_per_hour:.0f} → {ub.tokens_per_hour:.0f}",
+        "",
+        "Change is better or worse only when the 95% CI of B − A excludes 0.",
+    ]
     return "\n".join(lines) + "\n"
