@@ -1,5 +1,7 @@
 # Runs and paired comparisons shown in README.md. `make eval` renders them.
 # Quote run ids: an unquoted id such as 12345e6 would load as a number.
+# labels is relative to this folder; build it with `sva labels`.
+labels: "../eval/labels.jsonl"
 runs:
   - "17b0004b34d4"
   - "ac4903320342"
