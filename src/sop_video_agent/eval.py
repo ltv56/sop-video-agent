@@ -67,17 +67,24 @@ def bootstrap_ci(
     )
 
 
+Metric = Callable[[Sequence[Prediction]], float]
+
+
+def _by_clip(preds: Sequence[Prediction]) -> dict[str, list[Prediction]]:
+    out: dict[str, list[Prediction]] = {}
+    for p in preds:
+        out.setdefault(p.clip_id, []).append(p)
+    return out
+
+
 def bootstrap_metric(
     preds: Sequence[Prediction],
-    metric: Callable[[Sequence[Prediction]], float],
+    metric: Metric,
     n: int = 1000,
     seed: int = 0,
     alpha: float = 0.05,
 ) -> tuple[float, float]:
-    by_clip: dict[str, list[Prediction]] = {}
-    for p in preds:
-        by_clip.setdefault(p.clip_id, []).append(p)
-    clips = list(by_clip.values())
+    clips = list(_by_clip(preds).values())
     rng = np.random.default_rng(seed)
     stats = []
     for _ in range(n):
@@ -86,3 +93,35 @@ def bootstrap_metric(
     return float(np.percentile(stats, 100 * alpha / 2)), float(
         np.percentile(stats, 100 * (1 - alpha / 2))
     )
+
+
+def paired_bootstrap(
+    a: Sequence[Prediction],
+    b: Sequence[Prediction],
+    metric: Metric,
+    n: int = 1000,
+    seed: int = 0,
+    alpha: float = 0.05,
+) -> tuple[float, float, float]:
+    """metric(b) - metric(a) with a CI from resampling the same clips in both runs."""
+    ga, gb = _by_clip(a), _by_clip(b)
+    if ga.keys() != gb.keys():
+        raise ValueError("paired comparison needs two runs over the same clips")
+    ids = sorted(ga)
+    rng = np.random.default_rng(seed)
+    diffs = []
+    for _ in range(n):
+        idx = rng.integers(0, len(ids), len(ids))
+        sample_a = [p for i in idx for p in ga[ids[i]]]
+        sample_b = [p for i in idx for p in gb[ids[i]]]
+        diffs.append(metric(sample_b) - metric(sample_a))
+    lo, hi = np.percentile(diffs, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+    return float(metric(b) - metric(a)), float(lo), float(hi)
+
+
+def verdict(lo: float, hi: float, higher_is_better: bool = True) -> str:
+    if lo > 0:
+        return "better" if higher_is_better else "worse"
+    if hi < 0:
+        return "worse" if higher_is_better else "better"
+    return "no clear difference"

@@ -62,3 +62,39 @@ def test_bootstrap_metric_resamples_clips_not_rows() -> None:
     lo, hi = bootstrap_metric(preds, lambda ps: rule_metrics(ps, "R1").recall, n=500, seed=1)
     assert lo < 0.5 < hi
     assert 0.0 <= lo <= hi <= 1.0
+
+
+def test_paired_difference_of_identical_runs_is_zero() -> None:
+    from sop_video_agent.eval import paired_bootstrap
+
+    preds = [pred(f"c{i}", "R1", i % 2 == 0, i % 3 == 0) for i in range(30)]
+    recall = lambda ps: rule_metrics(ps, "R1").recall  # noqa: E731
+    assert paired_bootstrap(preds, preds, recall, n=200) == (0.0, 0.0, 0.0)
+
+
+def test_paired_difference_detects_a_consistent_gain() -> None:
+    from sop_video_agent.eval import paired_bootstrap
+
+    a = [pred(f"c{i}", "R1", True, i < 10) for i in range(40)]
+    b = [pred(f"c{i}", "R1", True, i < 30) for i in range(40)]
+    diff, lo, hi = paired_bootstrap(a, b, lambda ps: rule_metrics(ps, "R1").recall, n=500)
+    assert diff == 0.5
+    assert 0 < lo <= diff <= hi
+
+
+def test_paired_difference_needs_the_same_clips() -> None:
+    import pytest
+
+    from sop_video_agent.eval import paired_bootstrap
+
+    with pytest.raises(ValueError, match="same clips"):
+        paired_bootstrap([pred("a", "R1", True, True)], [pred("b", "R1", True, True)], len)
+
+
+def test_verdict_only_claims_a_change_when_the_interval_excludes_zero() -> None:
+    from sop_video_agent.eval import verdict
+
+    assert verdict(0.01, 0.2) == "better"
+    assert verdict(-0.3, -0.05) == "worse"
+    assert verdict(0.0, 0.2) == "no clear difference"
+    assert verdict(0.01, 0.2, higher_is_better=False) == "worse"

@@ -21,7 +21,7 @@ from sop_video_agent.pipeline import (
     save_run,
 )
 from sop_video_agent.recall import Query, recall_at_k
-from sop_video_agent.report import render_report
+from sop_video_agent.report import render_comparison, render_report
 from sop_video_agent.rules import load_rules
 from sop_video_agent.vlm import OpenAICompatClient
 
@@ -86,6 +86,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     run.add_argument("--price-in", type=float, default=0.0)
     run.add_argument("--price-out", type=float, default=0.0)
+
+    compare = sub.add_parser("compare", help="paired comparison of two saved runs")
+    compare.add_argument("baseline", type=Path)
+    compare.add_argument("candidate", type=Path)
 
     report = sub.add_parser("report", help="render a markdown report from a saved run")
     report.add_argument("run_file", type=Path)
@@ -166,6 +170,12 @@ def main(argv: list[str] | None = None) -> None:
         target = args.out / f"{args.run_file.stem}.md"
         target.write_text(text, encoding="utf-8")
         print(text)
+    elif args.command == "compare":
+        try:
+            text = render_comparison(load_run(args.baseline), load_run(args.candidate))
+        except ValueError as err:
+            raise SystemExit(f"cannot compare: {err}") from err
+        print(text, end="")
     elif args.command == "eval-search":
         labels = behaviours.read_manifest(root / "manifest.jsonl")
         queries = [Query(**q) for q in json.loads(args.queries.read_text(encoding="utf-8"))]
