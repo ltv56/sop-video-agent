@@ -4,41 +4,50 @@ from typing import Any
 import pytest
 
 from sop_video_agent import cli
-from sop_video_agent.pipeline import RunConfig, RunResult
+from sop_video_agent.behaviours import ClipLabel
+from sop_video_agent.pipeline import RunConfig, RunResult, resolve_config
 
 
-def config_for(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *options: str) -> RunConfig:
-    seen: list[RunConfig] = []
+class FakePipeline:
+    def __init__(self) -> None:
+        self.configs: list[RunConfig] = []
+        self.clips: list[list[str]] = []
 
-    def fake_run(*args: Any, **kwargs: Any) -> RunResult:
-        seen.append(args[4])
-        return RunResult(args[4].digest(), args[4], [])
+    def __call__(self, labels: list[ClipLabel], rules: Any, *args: Any, **kw: Any) -> RunResult:
+        self.configs.append(args[2])
+        self.clips.append([lab.clip_id for lab in labels])
+        config = resolve_config(args[2], rules, labels)
+        return RunResult(config.digest(), config, [])
 
-    monkeypatch.setattr(cli, "run_pipeline", fake_run)
-    (tmp_path / "manifest.jsonl").write_text("", encoding="utf-8")
+
+def run_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *options: str) -> FakePipeline:
+    fake = FakePipeline()
+    monkeypatch.setattr(cli, "run_pipeline", fake)
+    manifest = tmp_path / "manifest.jsonl"
+    if not manifest.exists():
+        manifest.write_text("", encoding="utf-8")
     paths = ["--cache", str(tmp_path / "c.sqlite"), "--out", str(tmp_path / "runs")]
     cli.main(["--root", str(tmp_path), "run", "--model", "m", *paths, *options])
-    return seen[0]
+    return fake
 
 
 def test_run_options_reach_the_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    cfg = config_for(
-        monkeypatch, tmp_path, "--prompt", "v3", "--max-side", "1024", "--workers", "4"
-    )
+    options = ("--prompt", "v3", "--max-side", "1024", "--workers", "4")
+    cfg = run_cli(monkeypatch, tmp_path, *options).configs[0]
     assert (cfg.prompt_version, cfg.max_side, cfg.workers, cfg.ask) == ("v3", 1024, 4, "per-rule")
 
 
 def test_ask_all_is_not_labelled_with_a_per_rule_prompt(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    cfg = config_for(monkeypatch, tmp_path, "--ask", "all", "--prompt", "v3")
+    cfg = run_cli(monkeypatch, tmp_path, "--ask", "all", "--prompt", "v3").configs[0]
     assert (cfg.ask, cfg.prompt_version) == ("all", "all")
 
 
 def test_per_label_picks_a_sorted_stratified_subset(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from sop_video_agent.behaviours import ClipLabel, write_manifest
+    from sop_video_agent.behaviours import write_manifest
 
     clips = [
         ClipLabel(f"{label[0]}{i}", f"{label[0]}{i}.mp4", "train", label, "R4", label == "Overload")
@@ -46,26 +55,30 @@ def test_per_label_picks_a_sorted_stratified_subset(
         for i in range(3)
     ]
     write_manifest(clips, tmp_path / "manifest.jsonl")
-    seen: list[list[str]] = []
-
-    def fake_run(*args: Any, **kwargs: Any) -> RunResult:
-        seen.append([lab.clip_id for lab in args[0]])
-        return RunResult(args[4].digest(), args[4], [])
-
-    monkeypatch.setattr(cli, "run_pipeline", fake_run)
-    paths = ["--cache", str(tmp_path / "c.sqlite"), "--out", str(tmp_path / "runs")]
-    argv = ["--root", str(tmp_path), "run", "--model", "m", "--split", "train", *paths]
-    cli.main([*argv, "--per-label", "2", "--seed", "3"])
-    cli.main([*argv, "--per-label", "2", "--seed", "3"])
-    assert seen[0] == seen[1] == sorted(seen[0])
-    assert len(seen[0]) == 4
-    assert sum(c.startswith("O") for c in seen[0]) == 2
+    options = ("--split", "train", "--per-label", "2", "--seed", "3", "--overwrite")
+    first = run_cli(monkeypatch, tmp_path, *options).clips[0]
+    second = run_cli(monkeypatch, tmp_path, *options).clips[0]
+    assert first == second == sorted(first)
+    assert len(first) == 4
+    assert sum(c.startswith("O") for c in first) == 2
 
 
 def test_run_file_records_how_it_was_made(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from sop_video_agent.pipeline import load_run
 
-    config_for(monkeypatch, tmp_path)
+    run_cli(monkeypatch, tmp_path)
     meta = load_run(next((tmp_path / "runs").glob("*.json"))).meta
     assert meta.mode == "record"
     assert meta.started_at.endswith("+00:00")
+
+
+def test_run_refuses_to_overwrite_a_saved_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    run_cli(monkeypatch, tmp_path)
+    saved = next((tmp_path / "runs").glob("*.json"))
+    before = saved.read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="already exists"):
+        run_cli(monkeypatch, tmp_path, "--mode", "replay")
+    assert saved.read_text(encoding="utf-8") == before
+    assert run_cli(monkeypatch, tmp_path, "--overwrite").configs

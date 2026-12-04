@@ -74,6 +74,14 @@ class RunResult:
     meta: RunMeta = field(default_factory=RunMeta)
 
 
+def resolve_config(config: RunConfig, rules: list[Rule], labels: list[ClipLabel]) -> RunConfig:
+    return replace(
+        config,
+        rules=digest([rule.model_dump() for rule in rules]),
+        clip_set=digest(sorted(lab.clip_id for lab in labels)),
+    )
+
+
 def run_pipeline(
     labels: list[ClipLabel],
     rules: list[Rule],
@@ -82,11 +90,7 @@ def run_pipeline(
     config: RunConfig,
     on_clip: Callable[[int, int], None] | None = None,
 ) -> RunResult:
-    config = replace(
-        config,
-        rules=digest([rule.model_dump() for rule in rules]),
-        clip_set=digest(sorted(lab.clip_id for lab in labels)),
-    )
+    config = resolve_config(config, rules, labels)
     done = 0
 
     def one(label: ClipLabel) -> ClipRun:

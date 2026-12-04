@@ -12,7 +12,14 @@ from sop_video_agent.cache import CachedVLM, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
-from sop_video_agent.pipeline import RunConfig, RunMeta, load_run, run_pipeline, save_run
+from sop_video_agent.pipeline import (
+    RunConfig,
+    RunMeta,
+    load_run,
+    resolve_config,
+    run_pipeline,
+    save_run,
+)
 from sop_video_agent.recall import Query, recall_at_k
 from sop_video_agent.report import render_report
 from sop_video_agent.rules import load_rules
@@ -74,6 +81,9 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
     run.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
     run.add_argument("--out", type=Path, default=Path("runs"))
+    run.add_argument(
+        "--overwrite", action="store_true", help="replace a saved run with the same id"
+    )
     run.add_argument("--price-in", type=float, default=0.0)
     run.add_argument("--price-out", type=float, default=0.0)
 
@@ -110,7 +120,7 @@ def main(argv: list[str] | None = None) -> None:
             api_key=os.environ.get(args.api_key_env, ""),
             max_side=args.max_side,
         )
-        vlm = CachedVLM(client, VLMCache(args.cache), args.mode)
+        rules = load_rules(args.rules)
         config = RunConfig(
             model=args.model,
             fps=args.fps,
@@ -125,11 +135,15 @@ def main(argv: list[str] | None = None) -> None:
             price_in_per_m=args.price_in,
             price_out_per_m=args.price_out,
         )
+        path = args.out / f"{resolve_config(config, rules, labels).digest()}.json"
+        if path.exists() and not args.overwrite:
+            raise SystemExit(f"{path} already exists; pass --overwrite or choose another --out")
+        vlm = CachedVLM(client, VLMCache(args.cache), args.mode)
         started_at = datetime.now(UTC).isoformat(timespec="seconds")
         start = time.perf_counter()
         result = run_pipeline(
             labels,
-            load_rules(args.rules),
+            rules,
             vlm,
             root,
             config,
@@ -144,7 +158,6 @@ def main(argv: list[str] | None = None) -> None:
             code_version=code_version(),
         )
         result = replace(result, meta=meta)
-        path = args.out / f"{result.run_id}.json"
         save_run(result, path)
         print(f"saved {path} (mode={args.mode})")
     elif args.command == "report":
