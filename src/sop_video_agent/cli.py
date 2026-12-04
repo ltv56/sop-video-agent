@@ -64,6 +64,22 @@ def verify_saved_run(run_file: Path, cache: Path, rules_file: Path, root: Path) 
     print(f"reproduced all {total} answers of run {saved.run_id} from {cache}")
 
 
+def merge_caches(sources: list[Path], into: Path) -> None:
+    missing = [str(p) for p in sources if not p.exists()]
+    if missing:
+        raise SystemExit(f"no cache at {', '.join(missing)}")
+    target = VLMCache(into)
+    conflicts = 0
+    for source in sources:
+        stats = target.merge_from(source)
+        conflicts += len(stats.conflicts)
+        print(f"{source}: added {stats.added}, already there {stats.same}")
+        for key in stats.conflicts:
+            print(f"  conflict, kept the answer in {into}: {key}")
+    if conflicts:
+        raise SystemExit(f"{conflicts} conflicting answers kept from {into}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="sva")
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
@@ -113,6 +129,10 @@ def main(argv: list[str] | None = None) -> None:
     verify.add_argument("run_file", type=Path)
     verify.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
     verify.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
+
+    merge = sub.add_parser("cache-merge", help="copy answers from other caches into one")
+    merge.add_argument("sources", type=Path, nargs="+")
+    merge.add_argument("--into", type=Path, default=Path("data/vlm_cache.sqlite"))
 
     compare = sub.add_parser("compare", help="paired comparison of two saved runs")
     compare.add_argument("baseline", type=Path)
@@ -207,6 +227,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"rendered {args.results} and {args.readme}")
     elif args.command == "verify":
         verify_saved_run(args.run_file, args.cache, args.rules, root)
+    elif args.command == "cache-merge":
+        merge_caches(args.sources, args.into)
     elif args.command == "compare":
         try:
             text = render_comparison(load_run(args.baseline), load_run(args.candidate))

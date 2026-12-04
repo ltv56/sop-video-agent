@@ -37,6 +37,7 @@ sva run --model Qwen/Qwen2.5-VL-7B-Instruct-AWQ --base-url http://localhost:8000
 sva report runs/<run_id>.json                # writes runs/<run_id>.md
 sva compare runs/<a>.json runs/<b>.json      # paired bootstrap, B − A
 sva verify runs/<run_id>.json --cache data/vlm_cache.sqlite   # replay, check every answer
+sva cache-merge colab_a.sqlite colab_b.sqlite --into data/vlm_cache.sqlite
 make eval                                    # re-renders results/ and the table below
 ```
 

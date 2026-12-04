@@ -2,7 +2,7 @@ import hashlib
 import json
 import sqlite3
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -11,6 +11,13 @@ from sop_video_agent.vlm import Images, VLMClient, VLMResponse
 
 class ReplayMiss(KeyError):
     pass
+
+
+@dataclass(frozen=True)
+class MergeStats:
+    added: int = 0
+    same: int = 0
+    conflicts: list[str] = field(default_factory=list)
 
 
 class VLMCache:
@@ -32,6 +39,25 @@ class VLMCache:
                 (key, json.dumps(asdict(response))),
             )
             self._db.commit()
+
+    def merge_from(self, other: Path) -> MergeStats:
+        """Copy answers we lack from another cache; on a different answer, keep ours."""
+        src = sqlite3.connect(f"{other.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            rows = src.execute("SELECT key, response FROM calls ORDER BY key").fetchall()
+        finally:
+            src.close()
+        added, same, conflicts = 0, 0, []
+        for key, raw in rows:
+            mine = self.get(key)
+            if mine is None:
+                self.put(key, VLMResponse(**json.loads(raw)))
+                added += 1
+            elif mine.text == json.loads(raw)["text"]:
+                same += 1
+            else:
+                conflicts.append(key)
+        return MergeStats(added, same, conflicts)
 
 
 def cache_key(model: str, params: dict[str, object], prompt: str, images: Images) -> str:
