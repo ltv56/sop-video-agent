@@ -103,3 +103,17 @@ def test_report_is_written_next_to_the_run(tmp_path: Path) -> None:
     save_run(RunResult("abc", config, [ClipRun(label, 5.0, [])]), tmp_path / "abc.json")
     cli.main(["report", str(tmp_path / "abc.json")])
     assert (tmp_path / "abc.md").read_text(encoding="utf-8").startswith("# Run abc")
+
+
+def test_eval_command_publishes_results(tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import save_run
+
+    results = tmp_path / "results"
+    config = RunConfig(model="m", fps=1.0, max_frames=8, split="train")
+    label = ClipLabel("c1", "c1.mp4", "train", "Safe Carrying", "R4", False)
+    save_run(RunResult("abc", config, [ClipRun(label, 5.0, [])]), results / "abc.json")
+    (results / "benchmark.yaml").write_text('runs: ["abc"]\n', encoding="utf-8")
+    readme = tmp_path / "README.md"
+    readme.write_text("<!-- results:begin -->\n<!-- results:end -->\n", encoding="utf-8")
+    cli.main(["eval", "--results", str(results), "--readme", str(readme)])
+    assert "[abc](results/abc.md)" in readme.read_text(encoding="utf-8")
