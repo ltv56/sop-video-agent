@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sop_video_agent import behaviours
+from sop_video_agent import behaviours, chat_template
 from sop_video_agent.agent import AGENT_PROMPTS
 from sop_video_agent.cache import CachedChat, CachedVLM, ReplayMiss, VLMCache
 from sop_video_agent.catalog import build_index
@@ -167,6 +167,10 @@ def main(argv: list[str] | None = None) -> None:
     verify.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
     verify.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
 
+    template = sub.add_parser("chat-template", help="add tool calling to a model's template")
+    template.add_argument("--model", required=True)
+    template.add_argument("--out", type=Path, required=True)
+
     merge = sub.add_parser("cache-merge", help="copy answers from other caches into one")
     merge.add_argument("sources", type=Path, nargs="+")
     merge.add_argument("--into", type=Path, default=Path("data/vlm_cache.sqlite"))
@@ -288,6 +292,12 @@ def main(argv: list[str] | None = None) -> None:
         print(f"rendered {args.results} and {args.readme}")
     elif args.command == "verify":
         verify_saved_run(args.run_file, args.cache, args.rules, root)
+    elif args.command == "chat-template":
+        original = chat_template.read_chat_template(args.model)
+        if "tools" in original:
+            raise SystemExit(f"the template of {args.model} already handles tools; use it as is")
+        args.out.write_text(chat_template.with_tools(original), encoding="utf-8")
+        print(f"wrote {args.out}")
     elif args.command == "cache-merge":
         merge_caches(args.sources, args.into)
     elif args.command == "compare":
