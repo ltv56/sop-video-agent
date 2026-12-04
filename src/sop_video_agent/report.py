@@ -12,6 +12,31 @@ from sop_video_agent.eval import (
     verdict,
 )
 from sop_video_agent.pipeline import RunMeta, RunResult, to_predictions
+from sop_video_agent.truth import TruthTable, score_run
+
+
+@dataclass(frozen=True)
+class Scoring:
+    predictions: list[Prediction]
+    count: int
+    unit: str
+    line: str
+
+
+def score(run: RunResult, truth: TruthTable | None) -> Scoring:
+    """Predictions for a run, plus a report line saying which labels scored them."""
+    if truth is None:
+        line = "- labels: one per clip, as stored in the run file"
+        return Scoring(to_predictions(run), len(run.clips), "clips", line)
+    s = score_run(run, truth)
+    line = (
+        f"- labels: per video, table `{truth.digest()}`: {s.videos} videos scored; "
+        f"copies folded {s.folded}, copies from the other split dropped {s.dropped}, "
+        f"conflicting rule labels skipped {s.excluded}"
+    )
+    if s.disagreements:
+        line += f"; folded copies answered differently {s.disagreements}"
+    return Scoring(s.predictions, s.videos, "videos", line)
 
 
 @dataclass(frozen=True)
@@ -73,8 +98,9 @@ def _provenance(meta: RunMeta, rules: str, clip_set: str) -> list[str]:
     return lines
 
 
-def render_report(run: RunResult, boot_n: int = 1000) -> str:
-    preds = to_predictions(run)
+def render_report(run: RunResult, boot_n: int = 1000, truth: TruthTable | None = None) -> str:
+    scoring = score(run, truth)
+    preds = scoring.predictions
     cfg = run.config
     meta = run.meta
     rule_ids = sorted({p.rule_id for p in preds})
@@ -89,6 +115,7 @@ def render_report(run: RunResult, boot_n: int = 1000) -> str:
         f"max side {cfg.max_side} px",
         f"- clips: {len(run.clips)} from split `{cfg.split}` ({subset}seed {seed}), "
         f"{cfg.workers} in parallel",
+        scoring.line,
         *_provenance(meta, cfg.rules, cfg.clip_set),
         "",
         "| Rule | TP | FP | FN | Precision (95% CI) | Recall (95% CI) | F1 |",
@@ -105,8 +132,11 @@ def render_report(run: RunResult, boot_n: int = 1000) -> str:
 
     far = false_alarm_rate(preds)
     far_ci = bootstrap_metric(preds, false_alarm_rate, boot_n, seed)
-    n_clean = sum(not c.label.violation for c in run.clips)
-    lines += ["", f"False-alarm rate on clean clips: {far:.2f} {format_ci(*far_ci)} (N={n_clean})"]
+    n_clean = len({p.clip_id for p in preds if not p.clip_has_violation})
+    lines += [
+        "",
+        f"False-alarm rate on clean {scoring.unit}: {far:.2f} {format_ci(*far_ci)} (N={n_clean})",
+    ]
 
     use = summarize_usage(run)
     parse_errors = sum(r.verdict.parse_error for c in run.clips for r in c.results)
@@ -143,10 +173,12 @@ class MetricChange:
         return f"{self.name} ({self.diff:+.2f} {format_ci(self.lo, self.hi, sign=True)})"
 
 
-def compare_metrics(a: RunResult, b: RunResult, boot_n: int = 1000) -> list[MetricChange]:
+def compare_metrics(
+    a: RunResult, b: RunResult, boot_n: int = 1000, truth: TruthTable | None = None
+) -> list[MetricChange]:
     if {c.label.clip_id for c in a.clips} != {c.label.clip_id for c in b.clips}:
         raise ValueError("paired comparison needs two runs over the same clips")
-    pa, pb = to_predictions(a), to_predictions(b)
+    pa, pb = score(a, truth).predictions, score(b, truth).predictions
     rows: list[tuple[str, Metric, bool]] = []
     for rid in sorted({p.rule_id for p in [*pa, *pb]}):
         for name in ("precision", "recall", "F1"):
@@ -177,13 +209,17 @@ def unrecorded_settings(a: RunResult, b: RunResult) -> list[str]:
     return [k for k in sorted(ca) if (ca[k] == "") != (cb[k] == "")]
 
 
-def render_comparison(a: RunResult, b: RunResult, boot_n: int = 1000) -> str:
+def render_comparison(
+    a: RunResult, b: RunResult, boot_n: int = 1000, truth: TruthTable | None = None
+) -> str:
     changed = changed_settings(a, b)
+    scoring = score(a, truth)
     lines = [
         f"# Compare {a.run_id} → {b.run_id}",
         "",
-        f"- clips: {len(a.clips)}, paired bootstrap over clips "
+        f"- {scoring.unit}: {scoring.count}, paired bootstrap over {scoring.unit} "
         f"({boot_n} resamples, seed {a.config.seed})",
+        scoring.line,
         "- changed: " + ("; ".join(changed) if changed else "nothing"),
         *(
             [f"- not recorded in one run: {', '.join(unrecorded_settings(a, b))}"]
@@ -194,7 +230,7 @@ def render_comparison(a: RunResult, b: RunResult, boot_n: int = 1000) -> str:
         "| Metric | A | B | B − A (95% CI) | Change |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for m in compare_metrics(a, b, boot_n):
+    for m in compare_metrics(a, b, boot_n, truth):
         ci = format_ci(m.lo, m.hi, sign=True)
         lines.append(f"| {m.name} | {m.a:.2f} | {m.b:.2f} | {m.diff:+.2f} {ci} | {m.change} |")
     ua, ub = summarize_usage(a), summarize_usage(b)
