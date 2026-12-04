@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sop_video_agent import behaviours, chat_template
-from sop_video_agent.agent import AGENT_PROMPTS
+from sop_video_agent.agent import AGENTS
 from sop_video_agent.cache import CachedChat, CachedVLM, ReplayMiss, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> None:
     run.add_argument("--ask", choices=["per-rule", "all"], default="per-rule")
     run.add_argument("--prompt", default="v1", choices=["v1", "v2", "v3"])
     run.add_argument(
-        "--agent", default="none", choices=["none", *AGENT_PROMPTS], help="agent prompt version"
+        "--agent", default="none", choices=["none", *AGENTS], help="agent prompt version"
     )
     run.add_argument("--max-steps", type=int, default=12, help="agent model turns per clip")
     run.add_argument("--max-frames", type=int, default=8)
