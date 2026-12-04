@@ -60,3 +60,12 @@ def test_per_label_picks_a_sorted_stratified_subset(
     assert seen[0] == seen[1] == sorted(seen[0])
     assert len(seen[0]) == 4
     assert sum(c.startswith("O") for c in seen[0]) == 2
+
+
+def test_run_file_records_how_it_was_made(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from sop_video_agent.pipeline import load_run
+
+    config_for(monkeypatch, tmp_path)
+    meta = load_run(next((tmp_path / "runs").glob("*.json"))).meta
+    assert meta.mode == "record"
+    assert meta.started_at.endswith("+00:00")

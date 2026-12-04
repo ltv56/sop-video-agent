@@ -57,10 +57,21 @@ class ClipRun:
 
 
 @dataclass(frozen=True)
+class RunMeta:
+    mode: str = ""
+    model_calls: int = 0
+    cache_hits: int = 0
+    started_at: str = ""
+    wall_s: float = 0.0
+    code_version: str = ""
+
+
+@dataclass(frozen=True)
 class RunResult:
     run_id: str
     config: RunConfig
     clips: list[ClipRun]
+    meta: RunMeta = field(default_factory=RunMeta)
 
 
 def run_pipeline(
@@ -141,4 +152,4 @@ def load_run(path: Path) -> RunResult:
     # Older files have no run_id: it was the digest of the config as saved then.
     run_id = data.get("run_id") or digest(stored)
     config = RunConfig(**{"frame_strategy": "first", **stored})
-    return RunResult(run_id, config, clips)
+    return RunResult(run_id, config, clips, RunMeta(**data.get("meta", {})))

@@ -1,6 +1,10 @@
 import argparse
 import json
 import os
+import subprocess
+import time
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sop_video_agent import behaviours
@@ -8,13 +12,27 @@ from sop_video_agent.cache import CachedVLM, VLMCache
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
-from sop_video_agent.pipeline import RunConfig, load_run, run_pipeline, save_run
+from sop_video_agent.pipeline import RunConfig, RunMeta, load_run, run_pipeline, save_run
 from sop_video_agent.recall import Query, recall_at_k
 from sop_video_agent.report import render_report
 from sop_video_agent.rules import load_rules
 from sop_video_agent.vlm import OpenAICompatClient
 
 DEFAULT_ROOT = Path("data/behaviours")
+
+
+def code_version() -> str:
+    here = Path(__file__).resolve().parent
+
+    def git(*args: str) -> str:
+        out = subprocess.run(["git", *args], cwd=here, capture_output=True, text=True, check=True)
+        return out.stdout.strip()
+
+    try:
+        dirty = git("status", "--porcelain", "--untracked-files=no", "--", ".")
+        return git("rev-parse", "--short", "HEAD") + ("-dirty" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return ""
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -107,6 +125,8 @@ def main(argv: list[str] | None = None) -> None:
             price_in_per_m=args.price_in,
             price_out_per_m=args.price_out,
         )
+        started_at = datetime.now(UTC).isoformat(timespec="seconds")
+        start = time.perf_counter()
         result = run_pipeline(
             labels,
             load_rules(args.rules),
@@ -115,6 +135,15 @@ def main(argv: list[str] | None = None) -> None:
             config,
             on_clip=lambda i, n: print(f"{i}/{n}", flush=True),
         )
+        meta = RunMeta(
+            mode=args.mode,
+            model_calls=vlm.model_calls,
+            cache_hits=vlm.cache_hits,
+            started_at=started_at,
+            wall_s=round(time.perf_counter() - start, 1),
+            code_version=code_version(),
+        )
+        result = replace(result, meta=meta)
         path = args.out / f"{result.run_id}.json"
         save_run(result, path)
         print(f"saved {path} (mode={args.mode})")

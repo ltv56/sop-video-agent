@@ -53,14 +53,21 @@ class CachedVLM:
         self._inner = inner
         self._cache = cache
         self._mode = mode
+        self._lock = threading.Lock()
+        self.model_calls = 0
+        self.cache_hits = 0
 
     def ask(self, images: Images, prompt: str) -> VLMResponse:
         key = cache_key(self.model, self.params, prompt, images)
         hit = self._cache.get(key)
         if hit is not None:
+            with self._lock:
+                self.cache_hits += 1
             return hit
         if self._mode == "replay":
             raise ReplayMiss(key)
         response = self._inner.ask(images, prompt)
         self._cache.put(key, response)
+        with self._lock:
+            self.model_calls += 1
         return response
