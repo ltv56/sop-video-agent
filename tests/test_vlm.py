@@ -176,3 +176,43 @@ def test_cached_chat_records_then_replays(tmp_path: Path) -> None:
         replay.chat(MESSAGES, [])
     with pytest.raises(ReplayMiss):
         replay.chat([*MESSAGES, {"role": "user", "content": "again"}], TOOLS)
+
+
+class SlowRandomChat(CountingChat):
+    """Like vLLM: every reply carries a fresh tool-call id, and replies take a while."""
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ChatResponse:
+        import time
+
+        self.calls += 1
+        call_id = f"chatcmpl-tool-{self.calls}"
+        time.sleep(0.2)
+        return ChatResponse("", [ToolCall(call_id, "check_rule", "{}")], 10, 2, 0.5)
+
+
+class SlowRandomVLM(CountingVLM):
+    def ask(self, images: list[np.ndarray], prompt: str) -> VLMResponse:
+        import time
+
+        time.sleep(0.2)
+        return super().ask(images, prompt)
+
+
+def test_same_request_at_the_same_time_is_asked_once(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = VLMCache(tmp_path / "c.sqlite")
+    inner = SlowRandomChat()
+    chat = CachedChat(inner, store, mode="record")
+    with ThreadPoolExecutor(4) as pool:
+        replies = list(pool.map(lambda _: chat.chat(MESSAGES, TOOLS), range(4)))
+    assert inner.calls == 1
+    assert all(r == replies[0] for r in replies)
+    assert (chat.model_calls, chat.cache_hits) == (1, 3)
+
+    vlm_inner = SlowRandomVLM()
+    vlm = CachedVLM(vlm_inner, store, mode="record")
+    with ThreadPoolExecutor(4) as pool:
+        answers = list(pool.map(lambda _: vlm.ask([IMG], "q"), range(4)))
+    assert vlm_inner.calls == 1
+    assert all(a == answers[0] for a in answers)
