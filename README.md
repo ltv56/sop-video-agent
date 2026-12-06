@@ -74,11 +74,11 @@ Model: `Qwen/Qwen2.5-VL-7B-Instruct-AWQ`. Each cell has a 95% bootstrap CI over 
 
 Labels: per video from [eval/labels.jsonl](eval/labels.jsonl) `a9e1b9320050`: 691 clips are 658 distinct videos. 32 videos were filed more than once; each is scored once with the labels of all copies joined. 3 have one rule labelled both safe and unsafe; that rule is not scored for them. Test copies of dev videos are left out of test scores.
 
-| Run | Prompt | Image | Videos | R1 F1 | R2 F1 | R3 F1 | R4 F1 | False alarms | Latency p50 | Tokens / video-hour |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [17b0004b34d4](results/17b0004b34d4.md) | `v1` | 640 px | 158 dev videos | 0.28 [0.19, 0.37] | 0.23 [0.10, 0.37] | 0.35 [0.22, 0.47] | 0.58 [0.38, 0.74] | 0.94 [0.90, 0.98] | 11.2 s | 4.0 M |
-| [ac4903320342](results/ac4903320342.md) | `v1` | 1024 px | 158 dev videos | 0.35 [0.25, 0.44] | 0.19 [0.07, 0.31] | 0.49 [0.35, 0.61] | 0.60 [0.40, 0.75] | 0.92 [0.88, 0.98] | 30.4 s | 9.9 M |
-| [aa5fa8451224](results/aa5fa8451224.md) | `v3` | 1024 px | 158 dev videos | 0.31 [0.22, 0.39] | 0.22 [0.10, 0.32] | 0.23 [0.15, 0.31] | 0.68 [0.50, 0.81] | 1.00 [1.00, 1.00] | 84.8 s (4 parallel) | 10.1 M |
+| Run | Method | Prompt | Image | Videos | R1 F1 | R2 F1 | R3 F1 | R4 F1 | False alarms | Latency p50 | Tokens / video-hour |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [17b0004b34d4](results/17b0004b34d4.md) | pipeline | `v1` | 640 px | 158 dev videos | 0.28 [0.19, 0.37] | 0.23 [0.10, 0.37] | 0.35 [0.22, 0.47] | 0.58 [0.38, 0.74] | 0.94 [0.90, 0.98] | 11.2 s | 4.0 M |
+| [ac4903320342](results/ac4903320342.md) | pipeline | `v1` | 1024 px | 158 dev videos | 0.35 [0.25, 0.44] | 0.19 [0.07, 0.31] | 0.49 [0.35, 0.61] | 0.60 [0.40, 0.75] | 0.92 [0.88, 0.98] | 30.4 s | 9.9 M |
+| [aa5fa8451224](results/aa5fa8451224.md) | pipeline | `v3` | 1024 px | 158 dev videos | 0.31 [0.22, 0.39] | 0.22 [0.10, 0.32] | 0.23 [0.15, 0.31] | 0.68 [0.50, 0.81] | 1.00 [1.00, 1.00] | 84.8 s (4 parallel) | 10.1 M |
 
 Paired comparisons. A change counts as better or worse only when the 95% CI of the difference excludes 0.
 
