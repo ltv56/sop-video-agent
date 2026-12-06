@@ -105,6 +105,12 @@ def test_every_probe_names_a_known_rule() -> None:
         assert set(probes) <= ids
 
 
+def test_r2_changes_only_the_r3_probe_so_other_looks_come_from_the_cache() -> None:
+    r1, r2 = RECHECKS["r1"], RECHECKS["r2"]
+    assert r1.keys() == r2.keys()
+    assert [rid for rid in r1 if r1[rid] != r2[rid]] == ["R3"]
+
+
 def test_a_recheck_run_keeps_its_trace_and_says_so_in_the_report(wide_video: Path) -> None:
     from sop_video_agent import recheck as module
 
