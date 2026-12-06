@@ -52,6 +52,18 @@ RECHECKS: dict[str, dict[str, Probe]] = {
     },
 }
 
+# r1 answered "No" on 13 of 21 opened-cover clips whose left door stood wide open in the crop.
+# Only R3 changes, so the other looks replay from the cache.
+RECHECKS["r2"] = {
+    **RECHECKS["r1"],
+    "R3": Probe(
+        "Is one of the cabinet doors swung open, so that the dark inside of the cabinet shows?",
+        violation_if=True,
+        target="the electrical cabinet door on the lower front of the press machine",
+        span="end",
+    ),
+}
+
 
 def yes_no(text: str) -> bool | None:
     words: list[str] = re.findall(r"[a-z]+", text.lower())
