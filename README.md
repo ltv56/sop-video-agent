@@ -44,12 +44,18 @@ make eval                                    # re-renders results/ and the table
 
 A run's id is a hash of its settings, rule set and clip set. The run file stores every model answer, how many answers came from the model and how many from the cache, the git version and timing, so reports can be rebuilt without the model or the videos. Every call goes through a SQLite cache keyed by model, parameters, prompt and frames; `--mode replay` reruns from that cache and stops on the first miss instead of calling the model, and `sva verify` replays a saved run on its own clips and lists every answer that differs.
 
-### Agent
+### Second look and agent
 
-`--agent a2` replaces the fixed list of questions with a tool-calling loop ([agent.py](src/sop_video_agent/agent.py), no framework). The same model plans in text and calls three tools: `check_rule` asks the pipeline's question for one rule, `look` takes a closer look at frames in full resolution, cropped around a target the model first locates, and `report_violation` records a verdict. Each clip has a step limit and a limit on looks. Every step goes into the run file; `sva trace` prints them.
+The first look flags most clean clips, so two ways of checking a flag again are being compared:
+
+- `--recheck r1` ([recheck.py](src/sop_video_agent/recheck.py)): every rule the first look flags gets one fixed yes/no question about frames at full resolution, cropped to the object the rule is about (the model first locates it). The flag stays when the answer confirms it or is unclear.
+- `--agent a3` ([agent.py](src/sop_video_agent/agent.py), no framework): the same model plans in text with two tools, `check_rule` (the pipeline's question for one rule) and `look` (a closer look with its own question, time span and crop target). It is reminded once if it stops before looking at its flags, then answers with a JSON verdict per rule. Each clip has a step limit and a limit on looks.
+
+Both keep every step in the run file; `sva trace` prints them. Agent `a2` reported its verdicts through a `report_violation` tool; on Colab it wrote "reported a violation" as text instead of calling the tool, which is why `a3` asks for the verdict directly.
 
 ```bash
-sva run ... --agent a2 --max-steps 12        # agent instead of the fixed pipeline
+sva run ... --recheck r1                     # pipeline, then a second look at each flag
+sva run ... --agent a3 --max-steps 16        # agent instead of the fixed pipeline
 sva run ... --clip 2_tr1 --clip 6_tr10       # only these clips
 sva trace runs/<run_id>.json 2_tr1           # what the agent did on one clip
 sva chat-template --model Qwen/Qwen2.5-VL-7B-Instruct-AWQ --out tools.jinja
