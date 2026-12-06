@@ -91,6 +91,23 @@ def cache_key(model: str, params: dict[str, object], prompt: str, images: Images
     return h.hexdigest()
 
 
+class KeyLocks:
+    """One lock per cache key, so identical requests in flight wait for the first answer.
+
+    Without it, two clips sending the same request at once each got their own reply and the
+    second overwrote the first; replies carry random tool-call ids, so the clip whose reply
+    was lost could no longer be replayed.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._locks: dict[str, threading.Lock] = {}
+
+    def __call__(self, key: str) -> threading.Lock:
+        with self._lock:
+            return self._locks.setdefault(key, threading.Lock())
+
+
 class CachedVLM:
     def __init__(
         self, inner: VLMClient, cache: VLMCache, mode: Literal["record", "replay"]
@@ -101,20 +118,22 @@ class CachedVLM:
         self._cache = cache
         self._mode = mode
         self._lock = threading.Lock()
+        self._key_locks = KeyLocks()
         self.model_calls = 0
         self.cache_hits = 0
 
     def ask(self, images: Images, prompt: str) -> VLMResponse:
         key = cache_key(self.model, self.params, prompt, images)
-        hit = self._cache.get(key)
-        if hit is not None:
-            with self._lock:
-                self.cache_hits += 1
-            return hit
-        if self._mode == "replay":
-            raise ReplayMiss(key)
-        response = self._inner.ask(images, prompt)
-        self._cache.put(key, response)
+        with self._key_locks(key):
+            hit = self._cache.get(key)
+            if hit is not None:
+                with self._lock:
+                    self.cache_hits += 1
+                return hit
+            if self._mode == "replay":
+                raise ReplayMiss(key)
+            response = self._inner.ask(images, prompt)
+            self._cache.put(key, response)
         with self._lock:
             self.model_calls += 1
         return response
@@ -141,20 +160,22 @@ class CachedChat:
         self._cache = cache
         self._mode = mode
         self._lock = threading.Lock()
+        self._key_locks = KeyLocks()
         self.model_calls = 0
         self.cache_hits = 0
 
     def chat(self, messages: list[Message], tools: list[Tool]) -> ChatResponse:
         key = chat_key(self.model, self.params, messages, tools)
-        hit = self._cache.get_raw(key)
-        if hit is not None:
-            with self._lock:
-                self.cache_hits += 1
-            return ChatResponse.from_dict(hit)
-        if self._mode == "replay":
-            raise ReplayMiss(key)
-        response = self._inner.chat(messages, tools)
-        self._cache.put_raw(key, asdict(response))
+        with self._key_locks(key):
+            hit = self._cache.get_raw(key)
+            if hit is not None:
+                with self._lock:
+                    self.cache_hits += 1
+                return ChatResponse.from_dict(hit)
+            if self._mode == "replay":
+                raise ReplayMiss(key)
+            response = self._inner.chat(messages, tools)
+            self._cache.put_raw(key, asdict(response))
         with self._lock:
             self.model_calls += 1
         return response
