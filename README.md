@@ -79,11 +79,13 @@ Labels: per video from [eval/labels.jsonl](eval/labels.jsonl) `a9e1b9320050`: 69
 | [17b0004b34d4](results/17b0004b34d4.md) | pipeline | `v1` | 640 px | 158 dev videos | 0.28 [0.19, 0.37] | 0.23 [0.10, 0.37] | 0.35 [0.22, 0.47] | 0.58 [0.38, 0.74] | 0.94 [0.90, 0.98] | 11.2 s | 4.0 M |
 | [ac4903320342](results/ac4903320342.md) | pipeline | `v1` | 1024 px | 158 dev videos | 0.35 [0.25, 0.44] | 0.19 [0.07, 0.31] | 0.49 [0.35, 0.61] | 0.60 [0.40, 0.75] | 0.92 [0.88, 0.98] | 30.4 s | 9.9 M |
 | [aa5fa8451224](results/aa5fa8451224.md) | pipeline | `v3` | 1024 px | 158 dev videos | 0.31 [0.22, 0.39] | 0.22 [0.10, 0.32] | 0.23 [0.15, 0.31] | 0.68 [0.50, 0.81] | 1.00 [1.00, 1.00] | 84.8 s (4 parallel) | 10.1 M |
+| [eaa24f550cb5](results/eaa24f550cb5.md) | pipeline + recheck `r1` | `v1` | 1024 px | 158 dev videos | 0.39 [0.27, 0.51] | 0.26 [0.09, 0.41] | 0.40 [0.19, 0.58] | 0.62 [0.42, 0.78] | 0.66 [0.58, 0.75] | 81.9 s (4 parallel) | 12.6 M |
 
 Paired comparisons. A change counts as better or worse only when the 95% CI of the difference excludes 0.
 
 - [17b0004b34d4 → ac4903320342](results/compare-17b0004b34d4-ac4903320342.md), changed max_side 640 → 1024. Better: R1 F1 (+0.07 [+0.03, +0.12]), R3 F1 (+0.14 [+0.05, +0.24]). Worse: none. No clear difference: R2 F1, R4 F1, false-alarm rate.
 - [ac4903320342 → aa5fa8451224](results/compare-ac4903320342-aa5fa8451224.md), changed prompt_version v1 → v3; workers 1 → 4. Better: none. Worse: R1 F1 (-0.04 [-0.07, -0.02]), R3 F1 (-0.26 [-0.33, -0.19]), false-alarm rate (+0.08 [+0.02, +0.12]). No clear difference: R2 F1, R4 F1.
+- [ac4903320342 → eaa24f550cb5](results/compare-ac4903320342-eaa24f550cb5.md), changed recheck none → r1; workers 1 → 4. Better: R2 F1 (+0.07 [+0.02, +0.12]), false-alarm rate (-0.27 [-0.34, -0.19]). Worse: none. No clear difference: R1 F1, R3 F1, R4 F1.
 <!-- results:end -->
 
 ### Known limitations
