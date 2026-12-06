@@ -53,6 +53,36 @@ A2_PROMPT = "\n".join(
     ]
 )
 
+A3_PROMPT = "\n".join(
+    [
+        "You check one clip from a factory camera for violations of the safety rules below.",
+        "You cannot see the video. Two tools ask a vision model about it:",
+        "- check_rule: a quick first look at {frames} small frames spread over the whole clip. "
+        "It often reports violations that are not there.",
+        "- look: a closer look at up to {look_frames} frames at full resolution. Ask one "
+        "concrete question about what is visible. You may give a time span, and a target to "
+        'crop to, such as "the electrical cabinet door" or "the load on the forklift".',
+        "First call check_rule for every rule, all in one turn. For each rule it flags, call "
+        "look with a question that would confirm or rule out the violation.",
+        "When you have looked, reply with one short sentence and no tool call. You will then "
+        "be asked for your final verdict.",
+        "",
+        "Rules:",
+        "{rules}",
+    ]
+)
+
+NUDGE_PROMPT = (
+    "check_rule flagged {flagged}, and it often reports violations that are not there. "
+    "Before your final verdict, call look for each of them with a question that would "
+    "confirm or rule out the violation."
+)
+
+VERDICT_PROMPT = (
+    "Final verdict: is each rule violated in this clip? Go by the closer looks where you "
+    "made them. Reply with JSON only and no tool call, true or false for every rule: {keys}"
+)
+
 LOOK_PROMPT = "\n".join(
     [
         "These frames come from a factory camera clip, at {times} s.",
@@ -76,12 +106,17 @@ class AgentSpec:
     look_frames: int = 6
     look_fps: float = 2.0
     max_looks: int = 0
+    nudge: bool = False  # remind once to look at flags before stopping
+    verdict: bool = False  # a final JSON answer decides, not report_violation
 
 
 AGENTS = {
     "a1": AgentSpec(A1_PROMPT, ("check_rule", "report_violation")),
     "a2": AgentSpec(A2_PROMPT, ("check_rule", "look", "report_violation"), max_looks=4),
+    "a3": AgentSpec(A3_PROMPT, ("check_rule", "look"), max_looks=4, nudge=True, verdict=True),
 }
+
+NO_CALL = Usage(0, 0, 0.0, calls=0)
 
 
 @dataclass(frozen=True)
@@ -124,6 +159,7 @@ class AgentResult:
     checks: dict[str, CheckResult]
     reports: dict[str, Report]
     stopped: str = ""
+    verdicts: dict[str, bool] | None = None
 
 
 def tool_specs(rules: list[Rule], names: tuple[str, ...]) -> list[Tool]:
@@ -215,6 +251,11 @@ class ClipTools:
         self._looks = 0
         self.checks: dict[str, CheckResult] = {}
         self.reports: dict[str, Report] = {}
+
+    def unlooked_flags(self) -> list[str]:
+        """Flagged rules, while there are fewer looks than flags and looks are left."""
+        flagged = [rid for rid, c in self.checks.items() if c.verdict.violation]
+        return flagged if self._looks < min(len(flagged), self.spec.max_looks) else []
 
     def system_prompt(self) -> str:
         listing = "\n".join(f"- {r.id}: {r.title}. {r.question}" for r in self.rules)
@@ -330,19 +371,42 @@ class ClipTools:
         return ToolStep(call.name, call.arguments, json.dumps({"error": message}))
 
 
+def parse_verdicts(text: str, rule_ids: list[str]) -> dict[str, bool]:
+    start, end = text.find("{"), text.rfind("}")
+    try:
+        data = json.loads(text[start : end + 1]) if 0 <= start < end else None
+    except json.JSONDecodeError:
+        data = None
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if k in rule_ids and isinstance(v, bool)}
+
+
 def run_agent(chat: ChatClient, tools: ClipTools, max_steps: int) -> AgentResult:
+    spec = tools.spec
     messages: list[Message] = [
         {"role": "system", "content": tools.system_prompt()},
         {"role": "user", "content": f"The clip is {tools.clip.duration_s:.1f} s long. Check it."},
     ]
-    specs = tool_specs(tools.rules, tools.spec.tools)
+    specs = tool_specs(tools.rules, spec.tools)
     steps: list[Step] = []
+    stopped = "step limit"
+    nudged = False
     for _ in range(max_steps):
         res = chat.chat(messages, specs)
         usage = Usage(res.prompt_tokens, res.completion_tokens, res.latency_s)
         if not res.tool_calls:
             steps.append(Step(res.text, [], usage))
-            return AgentResult(steps, tools.checks, tools.reports)
+            messages.append({"role": "assistant", "content": res.text})
+            flagged = tools.unlooked_flags()
+            if spec.nudge and not nudged and flagged:
+                nudged = True
+                listing = ", ".join(flagged)
+                messages.append({"role": "user", "content": NUDGE_PROMPT.format(flagged=listing)})
+                steps.append(Step(f"asked to look closer at {listing}", [], NO_CALL))
+                continue
+            stopped = ""
+            break
         messages.append(
             {
                 "role": "assistant",
@@ -361,7 +425,16 @@ def run_agent(chat: ChatClient, tools: ClipTools, max_steps: int) -> AgentResult
         for c, step in zip(res.tool_calls, done, strict=True):
             messages.append({"role": "tool", "tool_call_id": c.id, "content": step.result})
         steps.append(Step(res.text, done, usage))
-    return AgentResult(steps, tools.checks, tools.reports, "step limit")
+    if not spec.verdict:
+        return AgentResult(steps, tools.checks, tools.reports, stopped)
+    ids = [r.id for r in tools.rules]
+    keys = "{" + ", ".join(f'"{rid}": ...' for rid in ids) + "}"
+    messages.append({"role": "user", "content": VERDICT_PROMPT.format(keys=keys)})
+    steps.append(Step("asked for the final verdict", [], NO_CALL))
+    res = chat.chat(messages, specs)
+    steps.append(Step(res.text, [], Usage(res.prompt_tokens, res.completion_tokens, res.latency_s)))
+    verdicts = parse_verdicts(res.text, ids)
+    return AgentResult(steps, tools.checks, tools.reports, stopped, verdicts)
 
 
 def _split(total: Usage, n: int) -> list[Usage]:
@@ -387,14 +460,28 @@ def agent_results(result: AgentResult, rules: list[Rule]) -> list[CheckResult]:
     for rule, share in zip(rules, _split(sum_usage(usages), len(rules)), strict=True):
         report = result.reports.get(rule.id)
         check = result.checks.get(rule.id)
-        if report:
+        said = result.verdicts.get(rule.id) if result.verdicts is not None else None
+        if said is True:
+            verdict = Verdict(True, None, None, "final verdict: violated", False)
+            if check and check.verdict.violation:
+                verdict = check.verdict
+        elif said is False:
+            verdict = Verdict(False, None, None, "final verdict: not violated", False)
+        elif result.verdicts is not None:
+            # No readable verdict for this rule: the first look stands.
+            verdict = check.verdict if check else Verdict(False, None, None, "not checked", False)
+        elif report:
             verdict = Verdict(True, report.start_s, report.end_s, report.explanation, False)
         elif check:
             verdict = replace(check.verdict, violation=False)
         else:
             verdict = Verdict(False, None, None, "not checked", False)
-        raw = json.dumps(
-            {"check": check.raw if check else None, "report": asdict(report) if report else None}
-        )
+        stored: dict[str, object] = {
+            "check": check.raw if check else None,
+            "report": asdict(report) if report else None,
+        }
+        if result.verdicts is not None:
+            stored["verdict"] = said
+        raw = json.dumps(stored)
         out.append(CheckResult(rule.id, verdict, share, raw))
     return out
