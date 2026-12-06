@@ -1,3 +1,4 @@
+import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 
@@ -111,6 +112,24 @@ def _agent_line(run: RunResult) -> list[str]:
     ]
 
 
+def _recheck_line(run: RunResult) -> list[str]:
+    if run.config.recheck == "none":
+        return []
+    looked = dropped = 0
+    for clip in run.clips:
+        for res in clip.results:
+            try:
+                raw = json.loads(res.raw)
+            except ValueError:
+                continue
+            if isinstance(raw, dict) and "recheck" in raw:
+                looked += 1
+                dropped += not res.verdict.violation
+    flags = "flag" if looked == 1 else "flags"
+    name = run.config.recheck
+    return [f"- recheck `{name}`: {looked} {flags} looked at again, {dropped} dropped"]
+
+
 def render_trace(run: RunResult, clip_id: str) -> str:
     clip = {c.label.clip_id: c for c in run.clips}[clip_id]
     lines = [f"Clip {clip_id}: {clip.label.label}, {clip.duration_s:.1f} s, run {run.run_id}"]
@@ -118,7 +137,10 @@ def render_trace(run: RunResult, clip_id: str) -> str:
         lines.append("No agent trace: this run used the fixed pipeline.")
     for i, step in enumerate(clip.trace, 1):
         said = f": {step.text}" if step.text else ""
-        lines.append(f"{i}. model ({step.usage.latency_s:.1f} s){said}")
+        if step.usage.calls:
+            lines.append(f"{i}. model ({step.usage.latency_s:.1f} s){said}")
+        else:
+            lines.append(f"{i}. {step.text}")
         lines += [f"   {t.name}({t.arguments}) -> {t.result}" for t in step.tools]
     if clip.stopped:
         lines.append(f"Stopped: {clip.stopped}")
@@ -145,6 +167,7 @@ def render_report(run: RunResult, boot_n: int = 1000, truth: TruthTable | None =
         f"- clips: {len(run.clips)} from split `{cfg.split}` ({subset}seed {seed}), "
         f"{cfg.workers} in parallel",
         *_agent_line(run),
+        *_recheck_line(run),
         scoring.line,
         *_provenance(meta, cfg.rules, cfg.clip_set),
         "",

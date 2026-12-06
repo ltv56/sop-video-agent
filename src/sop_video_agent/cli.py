@@ -23,6 +23,7 @@ from sop_video_agent.pipeline import (
     verify_run,
 )
 from sop_video_agent.recall import Query, recall_at_k
+from sop_video_agent.recheck import RECHECKS
 from sop_video_agent.report import render_comparison, render_report, render_trace
 from sop_video_agent.results import publish
 from sop_video_agent.rules import load_rules
@@ -154,6 +155,12 @@ def main(argv: list[str] | None = None) -> None:
         "--agent", default="none", choices=["none", *AGENTS], help="agent prompt version"
     )
     run.add_argument("--max-steps", type=int, default=12, help="agent model turns per clip")
+    run.add_argument(
+        "--recheck",
+        default="none",
+        choices=["none", *RECHECKS],
+        help="look again, closer, at every rule the first look flags",
+    )
     run.add_argument("--max-frames", type=int, default=8)
     run.add_argument("--mode", choices=["record", "replay"], default="record")
     run.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
@@ -213,6 +220,8 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "run":
         if args.agent != "none" and args.ask == "all":
             raise SystemExit("the agent checks rules one at a time; drop --ask all")
+        if args.agent != "none" and args.recheck != "none":
+            raise SystemExit("the agent makes its own closer looks; drop --recheck")
         labels = [
             lab
             for lab in behaviours.read_manifest(root / "manifest.jsonl")
@@ -250,6 +259,7 @@ def main(argv: list[str] | None = None) -> None:
             price_out_per_m=args.price_out,
             agent=args.agent,
             max_steps=args.max_steps if args.agent != "none" else 0,
+            recheck=args.recheck,
         )
         path = args.out / f"{resolve_config(config, rules, labels).digest()}.json"
         if path.exists() and not args.overwrite:

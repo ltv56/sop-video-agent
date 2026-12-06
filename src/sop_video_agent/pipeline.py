@@ -26,6 +26,7 @@ from sop_video_agent.check import (
 )
 from sop_video_agent.eval import Prediction
 from sop_video_agent.ingest import probe
+from sop_video_agent.recheck import RECHECKS, recheck
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import ChatClient, VLMClient
 
@@ -56,6 +57,7 @@ class RunConfig:
     price_out_per_m: float = 0.0
     agent: str = "none"
     max_steps: int = 0
+    recheck: str = "none"
 
     def digest(self) -> str:
         data = asdict(self)
@@ -67,7 +69,7 @@ class RunConfig:
 
 # Fields added after runs were published. Left out of the id while unset, so
 # rerunning an old setup gives the old id.
-ADDED_LATER: dict[str, object] = {"agent": "none", "max_steps": 0}
+ADDED_LATER: dict[str, object] = {"agent": "none", "max_steps": 0, "recheck": "none"}
 
 
 @dataclass(frozen=True)
@@ -130,13 +132,19 @@ def run_pipeline(
             tools = ClipTools(vlm, rules, clip, config.prompt_version, spec)
             found = run_agent(chat, tools, config.max_steps)
             run = ClipRun(label, duration, agent_results(found, rules), found.steps, found.stopped)
-        elif config.ask == "all":
-            run = ClipRun(label, duration, check_all(vlm, rules, frames, config.fps))
         else:
-            results = [
-                check_rule(vlm, rule, frames, config.fps, config.prompt_version) for rule in rules
-            ]
-            run = ClipRun(label, duration, results)
+            if config.ask == "all":
+                results = check_all(vlm, rules, frames, config.fps)
+            else:
+                results = [
+                    check_rule(vlm, rule, frames, config.fps, config.prompt_version)
+                    for rule in rules
+                ]
+            trace: list[Step] = []
+            if config.recheck != "none":
+                clip = Clip(video, duration, frames, config.fps, config.max_side)
+                results, trace = recheck(vlm, clip, results, RECHECKS[config.recheck])
+            run = ClipRun(label, duration, results, trace)
         done += 1
         if on_clip:
             on_clip(done, len(labels))
