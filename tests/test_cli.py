@@ -226,6 +226,12 @@ def test_agent_options_reach_the_config(monkeypatch: pytest.MonkeyPatch, tmp_pat
         run_cli(monkeypatch, tmp_path, "--agent", "a1", "--ask", "all")
 
 
+def test_recheck_option_reaches_the_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert run_cli(monkeypatch, tmp_path, "--recheck", "r1").configs[0].recheck == "r1"
+    with pytest.raises(SystemExit, match="drop --recheck"):
+        run_cli(monkeypatch, tmp_path, "--agent", "a2", "--recheck", "r1", "--overwrite")
+
+
 def test_trace_command_shows_the_agent_steps(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

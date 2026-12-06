@@ -190,7 +190,7 @@ def _text(value: object) -> str | None:
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
-def _total(usages: list[Usage]) -> Usage:
+def sum_usage(usages: list[Usage]) -> Usage:
     return Usage(
         sum(u.prompt_tokens for u in usages),
         sum(u.completion_tokens for u in usages),
@@ -297,7 +297,7 @@ class ClipTools:
         res = self._vlm.ask(images, prompt)
         usages.append(Usage(res.prompt_tokens, res.completion_tokens, res.latency_s))
         answer["answer"] = res.text
-        return ToolStep(call.name, call.arguments, json.dumps(answer), _total(usages))
+        return ToolStep(call.name, call.arguments, json.dumps(answer), sum_usage(usages))
 
     def _window(self, start: float | None, end: float | None) -> tuple[float, float]:
         """The asked time span, or the whole clip when the span is missing or impossible."""
@@ -384,7 +384,7 @@ def agent_results(result: AgentResult, rules: list[Rule]) -> list[CheckResult]:
     usages = [s.usage for s in result.steps]
     usages += [t.usage for s in result.steps for t in s.tools if t.usage]
     out = []
-    for rule, share in zip(rules, _split(_total(usages), len(rules)), strict=True):
+    for rule, share in zip(rules, _split(sum_usage(usages), len(rules)), strict=True):
         report = result.reports.get(rule.id)
         check = result.checks.get(rule.id)
         if report:
