@@ -109,3 +109,18 @@ def test_publish_scores_with_the_label_table(sample_video: Path, tmp_path: Path)
     assert f"[eval/labels.jsonl](eval/labels.jsonl) `{TruthTable(videos).digest()}`" in text
     assert "| 2 dev videos |" in text
     assert "labels: per video" in (results / f"{a}.md").read_text(encoding="utf-8")
+
+
+def test_the_table_names_the_method_of_each_run(sample_video: Path, tmp_path: Path) -> None:
+    from sop_video_agent.results import method
+
+    results, readme, a, b = setup(sample_video, tmp_path)
+    publish(results, readme, boot_n=50)
+    text = readme.read_text(encoding="utf-8")
+    assert "| Run | Method | Prompt |" in text
+    assert f"| [{a}](results/{a}.md) | pipeline | `v1` |" in text
+
+    base = RunConfig(model="m", fps=1.0, max_frames=3, split="train")
+    assert method(base) == "pipeline"
+    assert method(RunConfig(**{**base.__dict__, "recheck": "r1"})) == "pipeline + recheck `r1`"
+    assert method(RunConfig(**{**base.__dict__, "agent": "a3"})) == "agent `a3`"

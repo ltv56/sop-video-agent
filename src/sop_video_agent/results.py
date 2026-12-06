@@ -5,7 +5,7 @@ import yaml
 from pydantic import BaseModel, StrictStr
 
 from sop_video_agent.eval import bootstrap_metric, false_alarm_rate, rule_metrics
-from sop_video_agent.pipeline import RunResult, load_run
+from sop_video_agent.pipeline import RunConfig, RunResult, load_run
 from sop_video_agent.report import (
     changed_settings,
     compare_metrics,
@@ -34,6 +34,14 @@ def load_benchmark(path: Path) -> Benchmark:
     return Benchmark(**yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+def method(cfg: RunConfig) -> str:
+    if cfg.agent != "none":
+        return f"agent `{cfg.agent}`"
+    if cfg.recheck != "none":
+        return f"pipeline + recheck `{cfg.recheck}`"
+    return "pipeline"
+
+
 def _run_row(
     run: RunResult, link: str, rule_ids: list[str], boot_n: int, truth: TruthTable | None
 ) -> str:
@@ -43,6 +51,7 @@ def _run_row(
     use = summarize_usage(run)
     cells = [
         f"[{run.run_id}]({link}/{run.run_id}.md)",
+        method(cfg),
         f"`{cfg.prompt_version}`",
         f"{cfg.max_side} px",
         f"{scoring.count} {SPLIT_ROLE.get(cfg.split, cfg.split)} {scoring.unit}",
@@ -109,7 +118,14 @@ def render_summary(
     rule_ids = sorted({r.rule_id for run in runs for c in run.clips for r in c.results})
     models = sorted({f"`{run.config.model}`" for run in runs})
     unit = "videos" if truth else "clips"
-    head = ["Run", "Prompt", "Image", unit.capitalize(), *(f"{rid} F1" for rid in rule_ids)]
+    head = [
+        "Run",
+        "Method",
+        "Prompt",
+        "Image",
+        unit.capitalize(),
+        *(f"{rid} F1" for rid in rule_ids),
+    ]
     head += ["False alarms", "Latency p50", "Tokens / video-hour"]
     lines = [
         f"Model: {', '.join(models)}. Each cell has a 95% bootstrap CI over {unit}. "
