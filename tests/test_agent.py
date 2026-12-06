@@ -245,3 +245,64 @@ def test_a2_confirms_a_violation_with_a_closer_look(wide_video: Path) -> None:
     r1, r4 = agent_results(result, RULES)
     assert r4.verdict.violation and not r1.verdict.violation
     assert sum(r.usage.calls for r in (r1, r4)) == 4 + 1 + 2
+
+
+class VerdictChat(ScriptedChat):
+    """A ScriptedChat that answers the final-verdict question with fixed text."""
+
+    def __init__(self, verdict: str, *turns: list[ToolCall]) -> None:
+        super().__init__(*turns)
+        self.verdict = verdict
+
+    def chat(self, messages: list[Message], tools: list[Tool]) -> ChatResponse:
+        if "Final verdict" in str(messages[-1]["content"]):
+            self.seen.append(json.loads(json.dumps(messages)))
+            return ChatResponse(self.verdict, [], 30, 6, 0.5)
+        return super().chat(messages, tools)
+
+
+def test_a3_final_verdict_decides(wide_video: Path) -> None:
+    chat = VerdictChat(
+        '```json\n{"R1": false, "R4": true}\n```',
+        [call("check_rule", rule_id="R1"), call("check_rule", rule_id="R4")],
+        [call("look", question="Off the lane?"), call("look", question="How many crates?")],
+    )
+    result = run_agent(chat, clip_tools(LookVLM(), "a3", wide_video, 5.0), 8)
+    texts = [s.text for s in result.steps]
+    assert texts[-2:] == ["asked for the final verdict", '```json\n{"R1": false, "R4": true}\n```']
+    assert not any("look closer" in t for t in texts)
+    assert [t["function"]["name"] for t in tool_specs(RULES, AGENTS["a3"].tools)] == [
+        "check_rule",
+        "look",
+    ]
+    r1, r4 = agent_results(result, RULES)
+    assert r4.verdict.violation and not r1.verdict.violation
+    assert r1.verdict.explanation == "final verdict: not violated"
+    assert r4.verdict.explanation == "three crates"
+
+
+def test_a3_is_reminded_once_to_look_at_flags(wide_video: Path) -> None:
+    chat = VerdictChat(
+        '{"R1": true}',
+        [call("check_rule", rule_id="R1"), call("check_rule", rule_id="R4")],
+        [],
+        [call("look", question="Off the lane?")],
+        [],
+    )
+    result = run_agent(chat, clip_tools(LookVLM(), "a3", wide_video, 5.0), 8)
+    reminders = [s.text for s in result.steps if "look closer" in s.text]
+    assert reminders == ["asked to look closer at R1, R4"]
+    asked = [m["content"] for m in chat.seen[-1] if m["role"] == "user"]
+    assert any("check_rule flagged R1, R4" in a for a in asked)
+    r1, r4 = agent_results(result, RULES)
+    assert r1.verdict.violation and r4.verdict.violation
+
+
+def test_a3_keeps_the_first_look_when_the_verdict_is_unreadable(wide_video: Path) -> None:
+    chat = VerdictChat("Both look fine.", *([call("check_rule", rule_id="R1")],) * 10)
+    result = run_agent(chat, clip_tools(LookVLM(), "a3", wide_video, 5.0), 3)
+    assert result.stopped == "step limit"
+    assert result.steps[-2].text == "asked for the final verdict"
+    r1, r4 = agent_results(result, RULES)
+    assert r1.verdict.violation
+    assert r4.verdict.explanation == "not checked" and not r4.verdict.violation

@@ -103,7 +103,7 @@ def _agent_line(run: RunResult) -> list[str]:
     cfg = run.config
     if cfg.agent == "none":
         return []
-    steps = [len(c.trace) for c in run.clips]
+    steps = [sum(1 for s in c.trace if s.usage.calls) for c in run.clips]
     mean = sum(steps) / len(steps) if steps else 0.0
     stopped = sum(bool(c.stopped) for c in run.clips)
     return [
