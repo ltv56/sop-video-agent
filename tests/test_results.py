@@ -40,6 +40,9 @@ def setup(video: Path, tmp_path: Path) -> tuple[Path, Path, str, str]:
     results = tmp_path / "results"
     results.mkdir()
     a, b = make_runs(video, results)
+    (results / "cassettes").mkdir()
+    for rid in (a, b):
+        (results / "cassettes" / f"{rid}.jsonl").write_text("", encoding="utf-8")
     (results / "benchmark.yaml").write_text(
         f'runs: ["{a}", "{b}"]\ncomparisons:\n  - ["{a}", "{b}"]\n', encoding="utf-8"
     )
@@ -82,6 +85,13 @@ def test_publish_rejects_a_file_that_holds_another_run(sample_video: Path, tmp_p
     (results / f"{a}.json").rename(results / "zzz.json")
     (results / "benchmark.yaml").write_text('runs: ["zzz"]\n', encoding="utf-8")
     with pytest.raises(ValueError, match=f"zzz.json holds run {a}"):
+        publish(results, readme, boot_n=50)
+
+
+def test_publish_needs_a_cassette_for_every_run(sample_video: Path, tmp_path: Path) -> None:
+    results, readme, a, b = setup(sample_video, tmp_path)
+    (results / "cassettes" / f"{b}.jsonl").unlink()
+    with pytest.raises(ValueError, match=f"no cassette for {b}"):
         publish(results, readme, boot_n=50)
 
 
