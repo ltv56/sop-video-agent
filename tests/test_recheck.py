@@ -111,6 +111,12 @@ def test_r2_changes_only_the_r3_probe_so_other_looks_come_from_the_cache() -> No
     assert [rid for rid in r1 if r1[rid] != r2[rid]] == ["R3"]
 
 
+def test_r3_keeps_the_first_look_for_r3_and_reuses_the_other_r1_looks() -> None:
+    r1, r3 = RECHECKS["r1"], RECHECKS["r3"]
+    assert "R3" not in r3
+    assert r3 == {rid: probe for rid, probe in r1.items() if rid != "R3"}
+
+
 def test_a_recheck_run_keeps_its_trace_and_says_so_in_the_report(wide_video: Path) -> None:
     from sop_video_agent import recheck as module
 

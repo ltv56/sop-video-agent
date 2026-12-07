@@ -64,6 +64,9 @@ RECHECKS["r2"] = {
     ),
 }
 
+# Neither R3 question beat the first look (R3 recall 1.00 -> 0.38 with r1), so R3 keeps it.
+RECHECKS["r3"] = {rid: probe for rid, probe in RECHECKS["r1"].items() if rid != "R3"}
+
 
 def yes_no(text: str) -> bool | None:
     words: list[str] = re.findall(r"[a-z]+", text.lower())
