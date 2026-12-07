@@ -71,6 +71,8 @@ Runs on the dev split (the dataset's train split). The test split is held back u
 
 The second look (`recheck r1`) removes about a third of the false alarms and keeps every true R2 flag, but it also drops many true R3 flags: its R3 recall falls sharply, which the F1 column hides (see its comparison report). `recheck r2` changes only the R3 question (is a door swung open so the dark inside shows?) and does not win R3 back: R3 F1 is worse than the pipeline's.
 
+`recheck r3` keeps the second look for R1, R2 and R4 and leaves R3 to the first look. R3 recall stays at 1.00 and false alarms still fall against the pipeline, but less than with `r1`, because the R3 false alarms that `r1` removed come back. So `r1` and `r3` trade missed open cabinets against false alarms; neither is better on both. Every recheck also misses some walking violations the first look caught (R1 recall 1.00 → 0.76). `r3` needed no new model answers: it was built from the cache, so its latency is the sum of the recorded answer times.
+
 The agent (`a3`) has the lowest false-alarm rate, but it gets there by dropping true flags as well: against `recheck r1` it is worse on R1 and R2 and not clearly better on false alarms. With a 7B planner, the fixed second look works better than letting the model decide where to look.
 
 <!-- results:begin -->
@@ -86,6 +88,7 @@ Labels: per video from [eval/labels.jsonl](eval/labels.jsonl) `a9e1b9320050`: 69
 | [eaa24f550cb5](results/eaa24f550cb5.md) | pipeline + recheck `r1` | `v1` | 1024 px | 158 dev videos | 0.39 [0.27, 0.51] | 0.26 [0.09, 0.41] | 0.40 [0.19, 0.58] | 0.62 [0.42, 0.78] | 0.66 [0.58, 0.75] | 81.9 s (4 parallel) | 12.6 M |
 | [4d17022309d3](results/4d17022309d3.md) | pipeline + recheck `r2` | `v1` | 1024 px | 158 dev videos | 0.40 [0.27, 0.52] | 0.26 [0.09, 0.40] | 0.22 [0.05, 0.39] | 0.62 [0.42, 0.78] | 0.66 [0.58, 0.75] | 78.6 s (4 parallel) | 12.6 M |
 | [eed366b45e7d](results/eed366b45e7d.md) | agent `a3` | `v1` | 1024 px | 158 dev videos | 0.19 [0.08, 0.31] | 0.11 [0.00, 0.22] | 0.42 [0.25, 0.58] | 0.58 [0.37, 0.73] | 0.56 [0.48, 0.64] | 63.2 s (4 parallel) | 14.3 M |
+| [97cb86abb1c7](results/97cb86abb1c7.md) | pipeline + recheck `r3` | `v1` | 1024 px | 158 dev videos | 0.39 [0.27, 0.51] | 0.26 [0.09, 0.41] | 0.49 [0.35, 0.61] | 0.62 [0.42, 0.78] | 0.81 [0.75, 0.88] | 70.9 s (4 parallel) | 12.2 M |
 
 Paired comparisons. A change counts as better or worse only when the 95% CI of the difference excludes 0.
 
@@ -96,6 +99,8 @@ Paired comparisons. A change counts as better or worse only when the 95% CI of t
 - [eaa24f550cb5 → 4d17022309d3](results/compare-eaa24f550cb5-4d17022309d3.md), changed recheck r1 → r2. Better: none. Worse: none. No clear difference: R1 F1, R2 F1, R3 F1, R4 F1, false-alarm rate.
 - [ac4903320342 → eed366b45e7d](results/compare-ac4903320342-eed366b45e7d.md), changed agent none → a3; max_steps 0 → 16; workers 1 → 4. Better: false-alarm rate (-0.37 [-0.45, -0.29]). Worse: R1 F1 (-0.16 [-0.28, -0.03]). No clear difference: R2 F1, R3 F1, R4 F1.
 - [eaa24f550cb5 → eed366b45e7d](results/compare-eaa24f550cb5-eed366b45e7d.md), changed agent none → a3; max_steps 0 → 16; recheck r1 → none. Better: none. Worse: R1 F1 (-0.20 [-0.33, -0.06]), R2 F1 (-0.15 [-0.28, -0.03]). No clear difference: R3 F1, R4 F1, false-alarm rate.
+- [ac4903320342 → 97cb86abb1c7](results/compare-ac4903320342-97cb86abb1c7.md), changed recheck none → r3; workers 1 → 4. Better: R2 F1 (+0.07 [+0.02, +0.12]), false-alarm rate (-0.11 [-0.16, -0.06]). Worse: none. No clear difference: R1 F1, R3 F1, R4 F1.
+- [eaa24f550cb5 → 97cb86abb1c7](results/compare-eaa24f550cb5-97cb86abb1c7.md), changed recheck r1 → r3. Better: none. Worse: false-alarm rate (+0.15 [+0.09, +0.21]). No clear difference: R1 F1, R2 F1, R3 F1, R4 F1.
 <!-- results:end -->
 
 ### Known limitations
