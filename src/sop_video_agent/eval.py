@@ -11,6 +11,7 @@ class Prediction:
     truth: bool
     flagged: bool
     clip_has_violation: bool
+    group: str = ""  # clips of one group are resampled together; empty means the clip alone
 
 
 @dataclass(frozen=True)
@@ -70,10 +71,11 @@ def bootstrap_ci(
 Metric = Callable[[Sequence[Prediction]], float]
 
 
-def _by_clip(preds: Sequence[Prediction]) -> dict[str, list[Prediction]]:
+def _units(preds: Sequence[Prediction]) -> dict[str, list[Prediction]]:
+    """What the bootstrap resamples: groups when set, else clips."""
     out: dict[str, list[Prediction]] = {}
     for p in preds:
-        out.setdefault(p.clip_id, []).append(p)
+        out.setdefault(p.group or p.clip_id, []).append(p)
     return out
 
 
@@ -84,11 +86,11 @@ def bootstrap_metric(
     seed: int = 0,
     alpha: float = 0.05,
 ) -> tuple[float, float]:
-    clips = list(_by_clip(preds).values())
+    units = list(_units(preds).values())
     rng = np.random.default_rng(seed)
     stats = []
     for _ in range(n):
-        sample = [p for i in rng.integers(0, len(clips), len(clips)) for p in clips[i]]
+        sample = [p for i in rng.integers(0, len(units), len(units)) for p in units[i]]
         stats.append(metric(sample))
     return float(np.percentile(stats, 100 * alpha / 2)), float(
         np.percentile(stats, 100 * (1 - alpha / 2))
@@ -103,8 +105,8 @@ def paired_bootstrap(
     seed: int = 0,
     alpha: float = 0.05,
 ) -> tuple[float, float, float]:
-    """metric(b) - metric(a) with a CI from resampling the same clips in both runs."""
-    ga, gb = _by_clip(a), _by_clip(b)
+    """metric(b) - metric(a) with a CI from resampling the same units in both runs."""
+    ga, gb = _units(a), _units(b)
     if ga.keys() != gb.keys():
         raise ValueError("paired comparison needs two runs over the same clips")
     ids = sorted(ga)

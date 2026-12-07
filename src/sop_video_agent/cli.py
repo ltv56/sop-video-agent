@@ -22,6 +22,7 @@ from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
 from sop_video_agent.overlap import (
     find_overlaps,
+    load_pairs,
     load_signatures,
     recordings,
     save_signatures,
@@ -120,20 +121,23 @@ def merge_caches(sources: list[Path], into: Path) -> None:
         raise SystemExit(f"{conflicts} conflicting answers kept from {into}")
 
 
-def build_label_table(root: Path, out: Path) -> None:
+def build_label_table(root: Path, out: Path, overlaps: Path) -> None:
     clips = behaviours.read_samples(root / "samples.json")
     missing = [c.clip_id for c in clips if not (root / c.path).exists()]
     if missing:
         raise SystemExit(f"{len(missing)} clips are not downloaded; run sva fetch --split all")
-    videos = build_truth(clips, root)
+    if not overlaps.exists():
+        raise SystemExit(f"no {overlaps}; run sva overlaps first")
+    videos = build_truth(clips, root, load_pairs(overlaps))
     save_truth(videos, out)
     copies = sum(len(v.clips) > 1 for v in videos)
     conflicts = sum(bool(v.conflicts) for v in videos)
     test_ids = {c.clip_id for c in clips if c.split == "test"}
     leaked = sum(c in test_ids for v in videos if v.split == "train" for c in v.clips)
     print(
-        f"{len(clips)} clips, {len(videos)} videos: {copies} filed more than once, "
-        f"{conflicts} with conflicting labels, {leaked} test clips are copies of train videos"
+        f"{len(clips)} clips, {len(videos)} videos in {len({v.recording for v in videos})} "
+        f"recordings: {copies} filed more than once, "
+        f"{conflicts} with conflicting labels, {leaked} test clips share footage with train"
     )
     print(f"wrote {out}")
 
@@ -160,7 +164,7 @@ def find_shared_footage(root: Path, out: Path, sig_file: Path) -> None:
         for clip, other in ((m.a, m.b), (m.b, m.a))
         if split[clip] == "test" and split[other] == "train"
     }
-    groups = recordings(found)
+    groups = recordings((m.a, m.b) for m in found)
     tests = sum(s == "test" for s in split.values())
     largest = max((len(g) for g in groups), default=0)
     print(
@@ -191,6 +195,7 @@ def main(argv: list[str] | None = None) -> None:
 
     labels_cmd = sub.add_parser("labels", help="build the per-video label table")
     labels_cmd.add_argument("--out", type=Path, default=Path("eval/labels.jsonl"))
+    labels_cmd.add_argument("--overlaps", type=Path, default=Path("eval/overlaps.jsonl"))
 
     overlaps = sub.add_parser("overlaps", help="find clips cut from the same footage")
     overlaps.add_argument("--out", type=Path, default=Path("eval/overlaps.jsonl"))
@@ -298,7 +303,7 @@ def main(argv: list[str] | None = None) -> None:
         labels = behaviours.fetch(root, args.split, args.per_label, args.seed)
         print(f"downloaded {len(labels)} clips to {root}")
     elif args.command == "labels":
-        build_label_table(root, args.out)
+        build_label_table(root, args.out, args.overlaps)
     elif args.command == "overlaps":
         find_shared_footage(root, args.out, args.signatures or root / "signatures.npz")
     elif args.command == "index":

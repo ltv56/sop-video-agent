@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import numpy as np
 
 from sop_video_agent.eval import (
@@ -62,6 +64,22 @@ def test_bootstrap_metric_resamples_clips_not_rows() -> None:
     lo, hi = bootstrap_metric(preds, lambda ps: rule_metrics(ps, "R1").recall, n=500, seed=1)
     assert lo < 0.5 < hi
     assert 0.0 <= lo <= hi <= 1.0
+
+
+def test_clips_of_one_group_are_resampled_together() -> None:
+    from dataclasses import replace
+
+    from sop_video_agent.eval import bootstrap_metric, paired_bootstrap
+
+    preds = [pred(f"c{i}", "R1", True, True) for i in range(10)]
+    grouped = [replace(p, group="g") if p.clip_id in ("c0", "c1") else p for p in preds]
+
+    def c0_minus_c1(ps: Sequence[Prediction]) -> float:
+        return float(sum(p.clip_id == "c0" for p in ps) - sum(p.clip_id == "c1" for p in ps))
+
+    assert bootstrap_metric(grouped, c0_minus_c1, n=200, seed=0) == (0.0, 0.0)
+    assert bootstrap_metric(preds, c0_minus_c1, n=200, seed=0) != (0.0, 0.0)
+    assert paired_bootstrap(grouped, grouped, c0_minus_c1, n=200, seed=0) == (0.0, 0.0, 0.0)
 
 
 def test_paired_difference_of_identical_runs_is_zero() -> None:

@@ -107,7 +107,8 @@ def _labels_note(truth: TruthTable | None, labels_link: str) -> str:
         f"{clips} clips are {len(videos)} distinct videos. {copies} videos were filed more "
         f"than once; each is scored once with the labels of all copies joined. {conflicts} "
         "have one rule labelled both safe and unsafe; that rule is not scored for them. "
-        "Test copies of dev videos are left out of test scores."
+        "Test clips that share footage with train, as copies or as cuts of the same "
+        "recording, are left out of test scores."
     )
 
 
@@ -131,8 +132,11 @@ def render_summary(
         *(f"{rid} F1" for rid in rule_ids),
     ]
     head += ["False alarms", "Latency p50", "Tokens / video-hour"]
+    over = unit
+    if truth and any(v.recording for v in truth.videos):
+        over = "recordings: clips cut from the same footage are drawn together"
     lines = [
-        f"Model: {', '.join(models)}. Each cell has a 95% bootstrap CI over {unit}. "
+        f"Model: {', '.join(models)}. Each cell has a 95% bootstrap CI over {over}. "
         f"False alarms is the share of clean {unit} with at least one flag.",
         "",
         _labels_note(truth, labels_link),

@@ -6,7 +6,15 @@ import numpy as np
 import pytest
 
 from sop_video_agent import cli
-from sop_video_agent.overlap import Match, find_overlaps, match, recordings, signature
+from sop_video_agent.overlap import (
+    Match,
+    find_overlaps,
+    load_pairs,
+    match,
+    recordings,
+    signature,
+    write_overlaps,
+)
 
 RNG = np.random.default_rng(0)
 BACKGROUND = RNG.uniform(60, 200, (36, 64)).astype(np.float32)
@@ -53,12 +61,15 @@ def test_find_overlaps_skips_other_cameras() -> None:
     assert [(m.a, m.b, m.offset) for m in found] == [("a", "b", 4)]
 
 
-def test_recordings_join_chains_of_matches() -> None:
-    def m(a: str, b: str) -> Match:
-        return Match(a, b, 0, 10, 0.1, 9.0)
-
-    groups = recordings([m("a", "b"), m("c", "b"), m("d", "e")])
+def test_recordings_join_chains_of_pairs() -> None:
+    groups = recordings([("a", "b"), ("c", "b"), ("d", "e")])
     assert groups == [["a", "b", "c"], ["d", "e"]]
+
+
+def test_written_pairs_read_back(tmp_path: Path) -> None:
+    path = tmp_path / "overlaps.jsonl"
+    write_overlaps([Match("a", "b", 2, 10, 0.4, 3.0)], path)
+    assert load_pairs(path) == [("a", "b")]
 
 
 def write_scene(path: Path, first: int, count: int) -> None:
