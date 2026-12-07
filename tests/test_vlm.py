@@ -127,6 +127,38 @@ def test_cache_merge_adds_new_answers_and_keeps_ours_on_conflict(tmp_path: Path)
     assert clash is not None and clash.text == "ours"
 
 
+def test_cassette_holds_only_the_answers_that_were_read(tmp_path: Path) -> None:
+    from sop_video_agent.cache import VLMCache, open_cache, save_cassette
+
+    store = VLMCache(tmp_path / "c.sqlite")
+    for key in ("b", "a", "unused"):
+        store.put(key, VLMResponse(key, 1, 1, 0.5))
+    store.get("b")
+    store.get("a")
+    store.get("missing")
+
+    tape = tmp_path / "run.jsonl"
+    assert save_cassette(store, tape) == 2
+    first = tape.read_bytes()
+    assert [line.split('"key": ')[1][:3] for line in first.decode().splitlines()] == ['"a"', '"b"']
+    save_cassette(store, tape)
+    assert tape.read_bytes() == first
+
+    replay = open_cache(tape)
+    assert replay.get("a") == VLMResponse("a", 1, 1, 0.5)
+    assert replay.get("unused") is None
+
+
+def test_cassette_with_a_key_twice_is_refused(tmp_path: Path) -> None:
+    from sop_video_agent.cache import open_cache
+
+    tape = tmp_path / "run.jsonl"
+    line = '{"key": "a", "response": {"text": "x", "input_tokens": 1, "output_tokens": 1}}\n'
+    tape.write_text(line * 2, encoding="utf-8")
+    with pytest.raises(ValueError, match="twice"):
+        open_cache(tape)
+
+
 TOOLS = [{"type": "function", "function": {"name": "check_rule", "parameters": {}}}]
 MESSAGES = [{"role": "user", "content": "check the clip"}]
 

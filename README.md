@@ -38,11 +38,14 @@ sva labels                                   # eval/labels.jsonl; needs sva fetc
 sva report runs/<run_id>.json --labels eval/labels.jsonl          # writes runs/<run_id>.md
 sva compare runs/<a>.json runs/<b>.json --labels eval/labels.jsonl  # paired bootstrap, B − A
 sva verify runs/<run_id>.json --cache data/vlm_cache.sqlite   # replay, check every answer
+sva verify runs/<run_id>.json --cassette <run_id>.jsonl  # also save the run's own answers
 sva cache-merge colab_a.sqlite colab_b.sqlite --into data/vlm_cache.sqlite
 make eval                                    # re-renders results/ and the table below
 ```
 
 A run's id is a hash of its settings, rule set and clip set. The run file stores every model answer, how many answers came from the model and how many from the cache, the git version and timing, so reports can be rebuilt without the model or the videos. Every call goes through a SQLite cache keyed by model, parameters, prompt and frames; `--mode replay` reruns from that cache and stops on the first miss instead of calling the model, and `sva verify` replays a saved run on its own clips and lists every answer that differs.
+
+One cache key holds one answer, so a shared cache cannot always replay two runs that recorded the same request at different times. `sva verify --cassette` fixes that per run, the way VCR.py keeps one cassette per test: after every answer matches, it writes just the answers the run read to a JSON Lines file, sorted by key, so saving it again gives the same bytes. `--cache` takes that `.jsonl` file as well, and the run then replays from it alone.
 
 ### Second look and agent
 

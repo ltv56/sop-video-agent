@@ -9,7 +9,14 @@ from pathlib import Path
 
 from sop_video_agent import behaviours, chat_template
 from sop_video_agent.agent import AGENTS
-from sop_video_agent.cache import CachedChat, CachedVLM, ReplayMiss, VLMCache
+from sop_video_agent.cache import (
+    CachedChat,
+    CachedVLM,
+    ReplayMiss,
+    VLMCache,
+    open_cache,
+    save_cassette,
+)
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
@@ -49,14 +56,24 @@ def code_version() -> str:
 
 
 def verify_saved_run(
-    run_file: Path, cache: Path, rules_file: Path, root: Path, cameras_file: Path
+    run_file: Path,
+    cache: Path,
+    rules_file: Path,
+    root: Path,
+    cameras_file: Path,
+    cassette: Path | None = None,
 ) -> None:
     if not cache.exists():
         raise SystemExit(f"no cache at {cache}")
+    if cassette is not None and cassette.suffix != ".jsonl":
+        raise SystemExit(f"a cassette is a .jsonl file, not {cassette}")
     saved = load_run(run_file)
     cfg = saved.config
     client = OpenAICompatClient("http://replay.invalid/v1", cfg.model, max_side=cfg.max_side)
-    store = VLMCache(cache)
+    try:
+        store = open_cache(cache)
+    except ValueError as err:
+        raise SystemExit(f"cannot read {cache}: {err}") from err
     vlm = CachedVLM(client, store, "replay")
     chat = CachedChat(client, store, "replay")
     detector = CachedDetector(TorchDetector(), store, "replay")
@@ -74,6 +91,9 @@ def verify_saved_run(
         raise SystemExit(f"{len(problems)} answers of run {saved.run_id} differ")
     total = sum(len(c.results) for c in saved.clips)
     print(f"reproduced all {total} answers of run {saved.run_id} from {cache}")
+    if cassette is not None:
+        count = save_cassette(store, cassette)
+        print(f"wrote {count} cached answers to {cassette}")
 
 
 def merge_caches(sources: list[Path], into: Path) -> None:
@@ -191,6 +211,11 @@ def main(argv: list[str] | None = None) -> None:
     verify.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
     verify.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
     verify.add_argument("--cameras", type=Path, default=Path("config/cameras.yaml"))
+    verify.add_argument(
+        "--cassette",
+        type=Path,
+        help="after a full match, write the run's cached answers to this .jsonl file",
+    )
 
     template = sub.add_parser("chat-template", help="add tool calling to a model's template")
     template.add_argument("--model", required=True)
@@ -332,7 +357,7 @@ def main(argv: list[str] | None = None) -> None:
         publish(args.results, args.readme)
         print(f"rendered {args.results} and {args.readme}")
     elif args.command == "verify":
-        verify_saved_run(args.run_file, args.cache, args.rules, root, args.cameras)
+        verify_saved_run(args.run_file, args.cache, args.rules, root, args.cameras, args.cassette)
     elif args.command == "chat-template":
         original = chat_template.read_chat_template(args.model)
         if "tools" in original:
