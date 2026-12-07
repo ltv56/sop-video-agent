@@ -2,7 +2,7 @@
 
 sop-video-agent is a Python agent that watches factory and warehouse video, calls tools to find safety-SOP violations, and reports when and why they happen. It ships with a reproducible benchmark that measures accuracy, latency and cost.
 
-> **Status:** early development. Text-to-clip search and the fixed rule-check pipeline work, with a first benchmark on the dev split. Rules R1–R4 are configured; the tool-calling agent is next.
+> **Status:** early development. Text-to-clip search, the fixed rule-check pipeline (with an optional second look and floor zones) and a tool-calling agent work, benchmarked on the dev split with rules R1–R4. The test split is held back for one final run.
 
 ## Scope
 
