@@ -25,6 +25,10 @@ embed = [
     "open_clip_torch>=2.24",
     "torch>=2.2",
 ]
+detect = [
+    "torch>=2.2",
+    "torchvision>=0.17",
+]
 dev = [
     "jinja2>=3.1",
     "mypy>=1.10",
@@ -62,5 +66,5 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["open_clip", "torch", "PIL", "PIL.*"]
+module = ["open_clip", "torch", "torchvision", "torchvision.*", "PIL", "PIL.*"]
 ignore_missing_imports = true

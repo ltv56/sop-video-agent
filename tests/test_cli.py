@@ -275,6 +275,19 @@ def test_chat_template_command_adds_tools_once(
         cli.main(["chat-template", "--model", "org/text", "--out", str(out)])
 
 
+def test_zones_option_records_which_cameras_were_used(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from sop_video_agent.zones import load_cameras
+
+    cams = Path(__file__).parent.parent / "config" / "cameras.yaml"
+    cfg = run_cli(monkeypatch, tmp_path, "--zones", "z1", "--cameras", str(cams)).configs[0]
+    assert (cfg.zones, cfg.cameras) == ("z1", load_cameras(cams).digest)
+    assert run_cli(monkeypatch, tmp_path, "--overwrite").configs[0].cameras == ""
+    with pytest.raises(SystemExit, match="drop --agent"):
+        run_cli(monkeypatch, tmp_path, "--zones", "z1", "--agent", "a3", "--overwrite")
+
+
 def test_clip_option_runs_only_the_named_clips(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

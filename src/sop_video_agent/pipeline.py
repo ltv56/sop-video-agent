@@ -29,6 +29,7 @@ from sop_video_agent.ingest import probe
 from sop_video_agent.recheck import RECHECKS, recheck
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import ChatClient, VLMClient
+from sop_video_agent.zones import ZONES, Cameras, Detector, zone_check
 
 PROMPT_VERSION = "v1"
 RUN_SCHEMA = 2
@@ -58,6 +59,8 @@ class RunConfig:
     agent: str = "none"
     max_steps: int = 0
     recheck: str = "none"
+    zones: str = "none"
+    cameras: str = ""
 
     def digest(self) -> str:
         data = asdict(self)
@@ -69,7 +72,13 @@ class RunConfig:
 
 # Fields added after runs were published. Left out of the id while unset, so
 # rerunning an old setup gives the old id.
-ADDED_LATER: dict[str, object] = {"agent": "none", "max_steps": 0, "recheck": "none"}
+ADDED_LATER: dict[str, object] = {
+    "agent": "none",
+    "max_steps": 0,
+    "recheck": "none",
+    "zones": "none",
+    "cameras": "",
+}
 
 
 @dataclass(frozen=True)
@@ -79,6 +88,7 @@ class ClipRun:
     results: list[CheckResult] = field(default_factory=list)
     trace: list[Step] = field(default_factory=list)
     stopped: str = ""
+    camera: str = ""
 
 
 @dataclass(frozen=True)
@@ -115,10 +125,17 @@ def run_pipeline(
     config: RunConfig,
     on_clip: Callable[[int, int], None] | None = None,
     chat: ChatClient | None = None,
+    detector: Detector | None = None,
+    cameras: Cameras | None = None,
 ) -> RunResult:
     config = resolve_config(config, rules, labels)
     if config.agent != "none" and chat is None:
         raise ValueError("an agent run needs a chat model")
+    if config.zones != "none":
+        if detector is None or cameras is None:
+            raise ValueError("a zones run needs a detector and the cameras")
+        if cameras.digest != config.cameras:
+            raise ValueError("cameras changed since this run was made")
     done = 0
 
     def one(label: ClipLabel) -> ClipRun:
@@ -133,18 +150,28 @@ def run_pipeline(
             found = run_agent(chat, tools, config.max_steps)
             run = ClipRun(label, duration, agent_results(found, rules), found.steps, found.stopped)
         else:
+            zoned: dict[str, CheckResult] = {}
+            camera = cameras.match(frames[0].image) if cameras and config.zones != "none" else None
+            if camera is not None and detector is not None:
+                zone_spec = ZONES[config.zones]
+                for rule in rules:
+                    if rule.id in camera.zones:
+                        zoned[rule.id] = zone_check(detector, camera, rule.id, frames, zone_spec)
+            asked = [rule for rule in rules if rule.id not in zoned]
             if config.ask == "all":
-                results = check_all(vlm, rules, frames, config.fps)
+                results = check_all(vlm, asked, frames, config.fps) if asked else []
             else:
                 results = [
                     check_rule(vlm, rule, frames, config.fps, config.prompt_version)
-                    for rule in rules
+                    for rule in asked
                 ]
             trace: list[Step] = []
             if config.recheck != "none":
                 clip = Clip(video, duration, frames, config.fps, config.max_side)
                 results, trace = recheck(vlm, clip, results, RECHECKS[config.recheck])
-            run = ClipRun(label, duration, results, trace)
+            by_rule = {res.rule_id: res for res in results} | zoned
+            results = [by_rule[rule.id] for rule in rules]
+            run = ClipRun(label, duration, results, trace, camera=camera.id if camera else "")
         done += 1
         if on_clip:
             on_clip(done, len(labels))
@@ -161,6 +188,8 @@ def verify_run(
     vlm: VLMClient,
     root: Path,
     chat: ChatClient | None = None,
+    detector: Detector | None = None,
+    cameras: Cameras | None = None,
 ) -> list[str]:
     """Rerun a saved run on its own clips and list every answer that comes out different."""
     if saved.config.frame_strategy != "even":
@@ -171,7 +200,9 @@ def verify_run(
         and resolve_config(saved.config, rules, labels).rules != saved.config.rules
     ):
         raise ValueError("rules changed since this run was made")
-    again = run_pipeline(labels, rules, vlm, root, saved.config, chat=chat)
+    again = run_pipeline(
+        labels, rules, vlm, root, saved.config, chat=chat, detector=detector, cameras=cameras
+    )
 
     def answers(run: RunResult) -> dict[tuple[str, str], tuple[str, Verdict]]:
         return {
@@ -237,6 +268,7 @@ def load_run(path: Path) -> RunResult:
             ],
             trace=[_step(s) for s in c.get("trace", [])],
             stopped=c.get("stopped", ""),
+            camera=c.get("camera", ""),
         )
         for c in data["clips"]
     ]

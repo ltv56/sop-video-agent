@@ -37,9 +37,12 @@ def load_benchmark(path: Path) -> Benchmark:
 def method(cfg: RunConfig) -> str:
     if cfg.agent != "none":
         return f"agent `{cfg.agent}`"
+    parts = ["pipeline"]
+    if cfg.zones != "none":
+        parts.append(f"zones `{cfg.zones}`")
     if cfg.recheck != "none":
-        return f"pipeline + recheck `{cfg.recheck}`"
-    return "pipeline"
+        parts.append(f"recheck `{cfg.recheck}`")
+    return " + ".join(parts)
 
 
 def _run_row(
