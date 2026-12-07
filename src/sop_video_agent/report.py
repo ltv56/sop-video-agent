@@ -23,13 +23,14 @@ class Scoring:
     count: int
     unit: str
     line: str
+    resampled: str  # what the bootstrap draws, e.g. "clips" or "recordings"
 
 
 def score(run: RunResult, truth: TruthTable | None) -> Scoring:
     """Predictions for a run, plus a report line saying which labels scored them."""
     if truth is None:
         line = "- labels: one per clip, as stored in the run file"
-        return Scoring(to_predictions(run), len(run.clips), "clips", line)
+        return Scoring(to_predictions(run), len(run.clips), "clips", line, "clips")
     s = score_run(run, truth)
     line = (
         f"- labels: per video, table `{truth.digest()}`: {s.videos} videos scored; "
@@ -38,7 +39,12 @@ def score(run: RunResult, truth: TruthTable | None) -> Scoring:
     )
     if s.disagreements:
         line += f"; folded copies answered differently {s.disagreements}"
-    return Scoring(s.predictions, s.videos, "videos", line)
+    resampled = "videos"
+    if any(p.group for p in s.predictions):
+        resampled = "recordings"
+        units = len({p.group or p.clip_id for p in s.predictions})
+        line += f"; CIs resample {units} recordings (clips cut from the same footage)"
+    return Scoring(s.predictions, s.videos, "videos", line, resampled)
 
 
 @dataclass(frozen=True)
@@ -283,7 +289,7 @@ def render_comparison(
     lines = [
         f"# Compare {a.run_id} → {b.run_id}",
         "",
-        f"- {scoring.unit}: {scoring.count}, paired bootstrap over {scoring.unit} "
+        f"- {scoring.unit}: {scoring.count}, paired bootstrap over {scoring.resampled} "
         f"({boot_n} resamples, seed {a.config.seed})",
         scoring.line,
         "- changed: " + ("; ".join(changed) if changed else "nothing"),

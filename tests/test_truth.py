@@ -50,6 +50,18 @@ def test_label_table_round_trips(table: TruthTable, tmp_path: Path) -> None:
     assert loaded.digest() == table.digest()
 
 
+def test_each_video_is_its_own_recording_without_shared_footage(table: TruthTable) -> None:
+    assert [v.recording for v in table.videos] == ["a1", "c1", "e1"]
+
+
+def test_clips_sharing_footage_join_one_recording(tmp_path: Path) -> None:
+    for clip_id, data in CONTENT.items():
+        (tmp_path / f"{clip_id}.mp4").write_bytes(data)
+    by_clip = TruthTable(build_truth(LABELS, tmp_path, shared=[("e1", "d1")])).by_clip()
+    assert by_clip["e1"].recording == by_clip["c1"].recording == "c1"
+    assert by_clip["a1"].recording == "a1"
+
+
 def result(rule_id: str, flagged: bool) -> CheckResult:
     return CheckResult(rule_id, Verdict(flagged, None, None, "", False), Usage(1, 1, 1.0), "raw")
 
@@ -69,6 +81,7 @@ def test_scoring_a_dev_run_folds_copies_and_drops_other_splits(table: TruthTable
     by = {(p.clip_id, p.rule_id): p for p in scored.predictions}
     assert by[("a1", "R2")].truth and by[("a1", "R2")].flagged
     assert not by[("e1", "R1")].truth and not by[("e1", "R1")].clip_has_violation
+    assert {p.group for p in scored.predictions} == {"a1", "e1"}
 
 
 def test_scoring_skips_conflicting_rules_and_leaked_test_copies(table: TruthTable) -> None:
@@ -96,6 +109,7 @@ def test_report_scores_against_the_label_table(table: TruthTable) -> None:
     joined = render_report(run, boot_n=20, truth=table)
     assert f"labels: per video, table `{table.digest()}`: 2 videos scored" in joined
     assert "copies folded 1" in joined
+    assert "CIs resample 2 recordings" in joined
     assert "| R2 | 1 | 0 | 0 |" in joined
 
 

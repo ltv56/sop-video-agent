@@ -7,6 +7,7 @@ offset and clearly worse a second away (sharp), which a still view never is.
 """
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
@@ -127,7 +128,12 @@ def write_overlaps(matches: list[Match], path: Path) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def recordings(matches: list[Match]) -> list[list[str]]:
+def load_pairs(path: Path) -> list[tuple[str, str]]:
+    with path.open(encoding="utf-8") as f:
+        return [(row["a"], row["b"]) for row in map(json.loads, f) if row]
+
+
+def recordings(pairs: Iterable[tuple[str, str]]) -> list[list[str]]:
     """Clips joined by shared footage, directly or through other clips; groups of 2 or more."""
     parent: dict[str, str] = {}
 
@@ -138,8 +144,8 @@ def recordings(matches: list[Match]) -> list[list[str]]:
             x = parent[x]
         return x
 
-    for m in matches:
-        parent[root(m.a)] = root(m.b)
+    for a, b in pairs:
+        parent[root(a)] = root(b)
     groups: dict[str, list[str]] = {}
     for clip in parent:
         groups.setdefault(root(clip), []).append(clip)

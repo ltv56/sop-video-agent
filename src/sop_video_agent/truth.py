@@ -6,15 +6,20 @@ labels of all copies are joined per video (by file hash). A rule labelled both w
 is a conflict and is not scored. A rule no copy is labelled for counts as no
 violation, as with single-label scoring. A video with any copy in train belongs to
 train, so test scores never include a video seen during tuning.
+
+Clips cut from the same footage form one recording. Their errors go together, so
+the bootstrap resamples whole recordings.
 """
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from sop_video_agent.behaviours import ClipLabel
 from sop_video_agent.eval import Prediction
+from sop_video_agent.overlap import recordings
 from sop_video_agent.pipeline import RunResult, digest
 
 
@@ -26,6 +31,7 @@ class VideoTruth:
     labels: list[str]
     rules: dict[str, bool]
     conflicts: list[str] = field(default_factory=list)
+    recording: str = ""  # first clip id of the footage this video was cut from
 
     @property
     def clean(self) -> bool:
@@ -51,10 +57,15 @@ def file_hash(path: Path) -> str:
     return h.hexdigest()[:16]
 
 
-def build_truth(labels: list[ClipLabel], root: Path) -> list[VideoTruth]:
+def build_truth(
+    labels: list[ClipLabel], root: Path, shared: Sequence[tuple[str, str]] = ()
+) -> list[VideoTruth]:
+    """shared: pairs of clips cut from the same footage (sva overlaps)."""
     groups: dict[str, list[ClipLabel]] = {}
     for lab in sorted(labels, key=lambda x: x.clip_id):
         groups.setdefault(file_hash(root / lab.path), []).append(lab)
+    same_file = [(g[0].clip_id, other.clip_id) for g in groups.values() for other in g[1:]]
+    recording = {clip: group[0] for group in recordings([*same_file, *shared]) for clip in group}
     videos = []
     for video, copies in groups.items():
         seen: dict[str, set[bool]] = {}
@@ -68,6 +79,7 @@ def build_truth(labels: list[ClipLabel], root: Path) -> list[VideoTruth]:
                 labels=sorted({c.label for c in copies}),
                 rules={r: v.pop() for r, v in sorted(seen.items()) if len(v) == 1},
                 conflicts=sorted(r for r, v in seen.items() if len(v) > 1),
+                recording=recording.get(copies[0].clip_id, copies[0].clip_id),
             )
         )
     return sorted(videos, key=lambda v: v.clips[0])
@@ -130,6 +142,7 @@ def score_run(run: RunResult, table: TruthTable) -> Scored:
                     truth=video.rules.get(res.rule_id, False),
                     flagged=res.verdict.violation,
                     clip_has_violation=not video.clean,
+                    group=video.recording,
                 )
             )
     return Scored(predictions, len(kept), folded, dropped, disagreements, excluded)

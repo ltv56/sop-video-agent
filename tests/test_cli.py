@@ -205,14 +205,21 @@ def test_labels_command_builds_the_table_from_the_full_dataset(
         )
     (tmp_path / "samples.json").write_text(json.dumps({"samples": rows}), encoding="utf-8")
     out = tmp_path / "labels.jsonl"
+    shared = tmp_path / "overlaps.jsonl"
+    args = ["--root", str(tmp_path), "labels", "--out", str(out), "--overlaps", str(shared)]
 
-    cli.main(["--root", str(tmp_path), "labels", "--out", str(out)])
-    assert len(load_truth(out).videos) == 2
-    assert "3 clips, 2 videos" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="sva overlaps"):
+        cli.main(args)
+    shared.write_text(json.dumps({"a": "a1", "b": "c1"}) + "\n", encoding="utf-8")
+    cli.main(args)
+    videos = load_truth(out).videos
+    assert len(videos) == 2
+    assert {v.recording for v in videos} == {"a1"}
+    assert "3 clips, 2 videos in 1 recordings" in capsys.readouterr().out
 
     (tmp_path / "data" / "c1.mp4").unlink()
     with pytest.raises(SystemExit, match="not downloaded"):
-        cli.main(["--root", str(tmp_path), "labels", "--out", str(out)])
+        cli.main(args)
 
 
 def test_report_can_score_with_a_label_table(tmp_path: Path) -> None:
