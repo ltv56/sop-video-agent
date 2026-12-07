@@ -140,6 +140,11 @@ Paired comparisons. A change counts as better or worse only when the 95% CI of t
 - [Safe and Unsafe Behaviours](https://data.mendeley.com/datasets/xjmtb22pff/1), CC BY 4.0: 691 labelled clips from factory cameras, eight classes mapped to rules R1–R4. `sva fetch` downloads it from the [Hugging Face copy](https://huggingface.co/datasets/yangyayaa/Safe_and_Unsafe_Behaviours) and keeps its train/test split.
 - [NVIDIA PhysicalAI SDG-Warehouse](https://huggingface.co/datasets/nvidia/PhysicalAI-WorldModel-Synthetic-Warehouse-Operations-Scenes): planned for the forklift and fire rules.
 
+Many clips are cut, with overlap, from the same recordings. `sva overlaps` compares grey 64×36 frames at 2 fps of every pair of clips at every time offset. A pair counts as shared footage when it matches closely at one offset and clearly worse a second away; two still views of the same fixed camera never do that. The thresholds were checked by eye on pairs near the cut. [eval/overlaps.jsonl](eval/overlaps.jsonl) lists 260 such pairs, 34 of them exact copies, in 87 recordings:
+
+- 52 of the 125 test clips share footage with a train clip: 43 more than the exact copies found by file hash. 20 share footage with the dev sample used to tune prompts. The final test score will leave them out.
+- In 169 of the 226 pairs that are not copies, the two clips are filed under different classes. One stretch of footage often shows more than the single class each clip is labelled with, which is also why R1 cannot be scored fairly (see Results).
+
 Videos are not stored in this repository. [DATA_LICENSES.md](DATA_LICENSES.md) gives the credits, the files derived from the dataset that are published here, and the licenses of the model weights.
 
 ## Disclaimer

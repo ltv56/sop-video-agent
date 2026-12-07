@@ -20,6 +20,14 @@ from sop_video_agent.cache import (
 from sop_video_agent.catalog import build_index
 from sop_video_agent.embed import OpenClipEmbedder
 from sop_video_agent.index import ClipIndex
+from sop_video_agent.overlap import (
+    find_overlaps,
+    load_signatures,
+    recordings,
+    save_signatures,
+    signature,
+    write_overlaps,
+)
 from sop_video_agent.pipeline import (
     RunConfig,
     RunMeta,
@@ -130,6 +138,39 @@ def build_label_table(root: Path, out: Path) -> None:
     print(f"wrote {out}")
 
 
+def find_shared_footage(root: Path, out: Path, sig_file: Path) -> None:
+    clips = behaviours.read_manifest(root / "manifest.jsonl")
+    missing = [c.clip_id for c in clips if not (root / c.path).exists()]
+    if missing:
+        raise SystemExit(f"{len(missing)} clips are not downloaded; run sva fetch --split all")
+    sigs = load_signatures(sig_file)
+    todo = [c for c in clips if c.clip_id not in sigs]
+    for i, clip in enumerate(todo, 1):
+        sigs[clip.clip_id] = signature(root / clip.path)
+        if i % 50 == 0 or i == len(todo):
+            print(f"read {i}/{len(todo)} clips", flush=True)
+    if todo:
+        save_signatures(sigs, sig_file)
+    found = find_overlaps({c.clip_id: sigs[c.clip_id] for c in clips})
+    write_overlaps(found, out)
+    split = {c.clip_id: c.split for c in clips}
+    leaked = {
+        clip
+        for m in found
+        for clip, other in ((m.a, m.b), (m.b, m.a))
+        if split[clip] == "test" and split[other] == "train"
+    }
+    groups = recordings(found)
+    tests = sum(s == "test" for s in split.values())
+    largest = max((len(g) for g in groups), default=0)
+    print(
+        f"{len(found)} pairs of clips share footage, in {len(groups)} recordings "
+        f"(largest {largest} clips); {len(leaked)} of {tests} test clips share footage "
+        f"with a train clip"
+    )
+    print(f"wrote {out}")
+
+
 def read_labels(path: Path | None) -> TruthTable | None:
     if path is None:
         return None
@@ -150,6 +191,12 @@ def main(argv: list[str] | None = None) -> None:
 
     labels_cmd = sub.add_parser("labels", help="build the per-video label table")
     labels_cmd.add_argument("--out", type=Path, default=Path("eval/labels.jsonl"))
+
+    overlaps = sub.add_parser("overlaps", help="find clips cut from the same footage")
+    overlaps.add_argument("--out", type=Path, default=Path("eval/overlaps.jsonl"))
+    overlaps.add_argument(
+        "--signatures", type=Path, help="saved frame signatures (default: <root>/signatures.npz)"
+    )
 
     index = sub.add_parser("index", help="embed downloaded clips")
     index.add_argument("--fps", type=float, default=1.0)
@@ -252,6 +299,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"downloaded {len(labels)} clips to {root}")
     elif args.command == "labels":
         build_label_table(root, args.out)
+    elif args.command == "overlaps":
+        find_shared_footage(root, args.out, args.signatures or root / "signatures.npz")
     elif args.command == "index":
         labels = behaviours.read_manifest(root / "manifest.jsonl")
         built = build_index(root, labels, OpenClipEmbedder(), fps=args.fps)
