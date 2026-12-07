@@ -4,11 +4,12 @@ The dataset files some videos more than once under different clip ids, usually o
 per violation class. A copy's label says nothing about the other classes, so the
 labels of all copies are joined per video (by file hash). A rule labelled both ways
 is a conflict and is not scored. A rule no copy is labelled for counts as no
-violation, as with single-label scoring. A video with any copy in train belongs to
-train, so test scores never include a video seen during tuning.
+violation, as with single-label scoring.
 
-Clips cut from the same footage form one recording. Their errors go together, so
-the bootstrap resamples whole recordings.
+Clips cut from the same footage form one recording; copies of one video always do.
+Their errors go together, so the bootstrap resamples whole recordings. A recording
+with any clip in train belongs to train, so test scores never include footage seen
+during tuning.
 """
 
 import hashlib
@@ -66,20 +67,22 @@ def build_truth(
         groups.setdefault(file_hash(root / lab.path), []).append(lab)
     same_file = [(g[0].clip_id, other.clip_id) for g in groups.values() for other in g[1:]]
     recording = {clip: group[0] for group in recordings([*same_file, *shared]) for clip in group}
+    in_train = {recording.get(lab.clip_id, lab.clip_id) for lab in labels if lab.split == "train"}
     videos = []
     for video, copies in groups.items():
         seen: dict[str, set[bool]] = {}
         for copy in copies:
             seen.setdefault(copy.rule, set()).add(copy.violation)
+        rec = recording.get(copies[0].clip_id, copies[0].clip_id)
         videos.append(
             VideoTruth(
                 video=video,
                 clips=[c.clip_id for c in copies],
-                split="train" if any(c.split == "train" for c in copies) else copies[0].split,
+                split="train" if rec in in_train else copies[0].split,
                 labels=sorted({c.label for c in copies}),
                 rules={r: v.pop() for r, v in sorted(seen.items()) if len(v) == 1},
                 conflicts=sorted(r for r, v in seen.items() if len(v) > 1),
-                recording=recording.get(copies[0].clip_id, copies[0].clip_id),
+                recording=rec,
             )
         )
     return sorted(videos, key=lambda v: v.clips[0])

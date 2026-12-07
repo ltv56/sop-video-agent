@@ -100,7 +100,7 @@ Floor zones (`zones z1`, R1 only, on top of `recheck r1`) catch more walking vio
 <!-- results:begin -->
 Model: `Qwen/Qwen2.5-VL-7B-Instruct-AWQ`. Each cell has a 95% bootstrap CI over recordings: clips cut from the same footage are drawn together. False alarms is the share of clean videos with at least one flag.
 
-Labels: per video from [eval/labels.jsonl](eval/labels.jsonl) `80fa80fa1589`: 691 clips are 658 distinct videos. 32 videos were filed more than once; each is scored once with the labels of all copies joined. 3 have one rule labelled both safe and unsafe; that rule is not scored for them. Test copies of dev videos are left out of test scores.
+Labels: per video from [eval/labels.jsonl](eval/labels.jsonl) `30bddc9a2283`: 691 clips are 658 distinct videos. 32 videos were filed more than once; each is scored once with the labels of all copies joined. 3 have one rule labelled both safe and unsafe; that rule is not scored for them. Test clips that share footage with train, as copies or as cuts of the same recording, are left out of test scores.
 
 | Run | Method | Prompt | Image | Videos | R1 F1 | R2 F1 | R3 F1 | R4 F1 | False alarms | Latency p50 | Tokens / video-hour |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ Paired comparisons. A change counts as better or worse only when the 95% CI of t
 
 Many clips are cut, with overlap, from the same recordings. `sva overlaps` compares grey 64×36 frames at 2 fps of every pair of clips at every time offset. A pair counts as shared footage when it matches closely at one offset and clearly worse a second away; two still views of the same fixed camera never do that. The thresholds were checked by eye on pairs near the cut. [eval/overlaps.jsonl](eval/overlaps.jsonl) lists 260 such pairs, 34 of them exact copies, in 87 recordings:
 
-- 52 of the 125 test clips share footage with a train clip: 43 more than the exact copies found by file hash. 20 share footage with the dev sample used to tune prompts. The final test score will leave them out.
+- 52 of the 125 test clips share footage with a train clip: 43 more than the exact copies found by file hash. 20 share footage with the dev sample used to tune prompts. Counting chains through other test clips of the same recording, `sva labels` moves 56 test clips to train, so test scores use the other 69 (68 videos).
 - The label table ([eval/labels.jsonl](eval/labels.jsonl)) gives each video its recording, and the bootstrap resamples whole recordings: clips from one recording tend to be right or wrong together, so resampling them one by one makes the intervals too narrow. Most intervals got a little wider (R2 F1 of the 1024 px pipeline: [0.07, 0.31] → [0.04, 0.34]); no comparison changed its verdict.
 - In 169 of the 226 pairs that are not copies, the two clips are filed under different classes. One stretch of footage often shows more than the single class each clip is labelled with, which is also why R1 cannot be scored fairly (see Results).
 

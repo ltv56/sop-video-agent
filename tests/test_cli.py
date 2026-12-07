@@ -215,7 +215,9 @@ def test_labels_command_builds_the_table_from_the_full_dataset(
     videos = load_truth(out).videos
     assert len(videos) == 2
     assert {v.recording for v in videos} == {"a1"}
-    assert "3 clips, 2 videos in 1 recordings" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "3 clips, 2 videos in 1 recordings" in printed
+    assert "2 test clips share footage with train" in printed
 
     (tmp_path / "data" / "c1.mp4").unlink()
     with pytest.raises(SystemExit, match="not downloaded"):

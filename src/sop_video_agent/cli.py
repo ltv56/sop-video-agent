@@ -137,7 +137,7 @@ def build_label_table(root: Path, out: Path, overlaps: Path) -> None:
     print(
         f"{len(clips)} clips, {len(videos)} videos in {len({v.recording for v in videos})} "
         f"recordings: {copies} filed more than once, "
-        f"{conflicts} with conflicting labels, {leaked} test clips are copies of train videos"
+        f"{conflicts} with conflicting labels, {leaked} test clips share footage with train"
     )
     print(f"wrote {out}")
 

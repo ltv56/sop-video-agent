@@ -107,7 +107,8 @@ def _labels_note(truth: TruthTable | None, labels_link: str) -> str:
         f"{clips} clips are {len(videos)} distinct videos. {copies} videos were filed more "
         f"than once; each is scored once with the labels of all copies joined. {conflicts} "
         "have one rule labelled both safe and unsafe; that rule is not scored for them. "
-        "Test copies of dev videos are left out of test scores."
+        "Test clips that share footage with train, as copies or as cuts of the same "
+        "recording, are left out of test scores."
     )
 
 

@@ -9,9 +9,9 @@
 {"clips": ["0_te17"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te17", "rules": {"R1": true}, "split": "test", "video": "c021fcc1b21fb6ad"}
 {"clips": ["0_te18"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te18", "rules": {"R1": true}, "split": "test", "video": "7a15c240d77cf503"}
 {"clips": ["0_te19"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te19", "rules": {"R1": true}, "split": "test", "video": "2b968619009f7f6c"}
-{"clips": ["0_te2"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te2", "rules": {"R1": true}, "split": "test", "video": "ccb8ffba002d9984"}
+{"clips": ["0_te2"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te2", "rules": {"R1": true}, "split": "train", "video": "ccb8ffba002d9984"}
 {"clips": ["0_te20"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te20", "rules": {"R1": true}, "split": "test", "video": "7c1509182676c116"}
-{"clips": ["0_te21"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te21", "rules": {"R1": true}, "split": "test", "video": "d6590425f1cf2571"}
+{"clips": ["0_te21"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te21", "rules": {"R1": true}, "split": "train", "video": "d6590425f1cf2571"}
 {"clips": ["0_te22"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te22", "rules": {"R1": true}, "split": "test", "video": "f473fe4d14f084f1"}
 {"clips": ["0_te23", "4_te9"], "conflicts": ["R1"], "labels": ["Safe Walkway", "Safe Walkway Violation"], "recording": "0_te23", "rules": {}, "split": "test", "video": "e2c053d84413775e"}
 {"clips": ["0_te24"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te24", "rules": {"R1": true}, "split": "test", "video": "55a70047bbafeb17"}
@@ -20,15 +20,15 @@
 {"clips": ["0_te27"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te27", "rules": {"R1": true}, "split": "test", "video": "da21526748af1553"}
 {"clips": ["0_te28"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te28", "rules": {"R1": true}, "split": "test", "video": "c2f9d739ce5b83b3"}
 {"clips": ["0_te29"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te29", "rules": {"R1": true}, "split": "test", "video": "d42c3ac9ed7b3dc9"}
-{"clips": ["0_te3"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te2", "rules": {"R1": true}, "split": "test", "video": "0c3f46ee597382ec"}
+{"clips": ["0_te3"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te2", "rules": {"R1": true}, "split": "train", "video": "0c3f46ee597382ec"}
 {"clips": ["0_te30"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te30", "rules": {"R1": true}, "split": "test", "video": "42cde48ec104799b"}
 {"clips": ["0_te31"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te31", "rules": {"R1": true}, "split": "test", "video": "807667e0b1bcec3c"}
 {"clips": ["0_te32"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te32", "rules": {"R1": true}, "split": "test", "video": "2abebc40bd1d770f"}
-{"clips": ["0_te4"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te4", "rules": {"R1": true}, "split": "test", "video": "b805fd34d448859b"}
+{"clips": ["0_te4"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te4", "rules": {"R1": true}, "split": "train", "video": "b805fd34d448859b"}
 {"clips": ["0_te5"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te5", "rules": {"R1": true}, "split": "test", "video": "2ec4c0c99b37f7f1"}
-{"clips": ["0_te6"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te6", "rules": {"R1": true}, "split": "test", "video": "abd9dfc2be50c20f"}
+{"clips": ["0_te6"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te6", "rules": {"R1": true}, "split": "train", "video": "abd9dfc2be50c20f"}
 {"clips": ["0_te7", "1_tr24"], "conflicts": [], "labels": ["Safe Walkway Violation", "Unauthorized Intervention"], "recording": "0_te7", "rules": {"R1": true, "R2": true}, "split": "train", "video": "8bad1dd46d4554d4"}
-{"clips": ["0_te8", "1_te1"], "conflicts": [], "labels": ["Safe Walkway Violation", "Unauthorized Intervention"], "recording": "0_te8", "rules": {"R1": true, "R2": true}, "split": "test", "video": "f6b5371af35e9fe3"}
+{"clips": ["0_te8", "1_te1"], "conflicts": [], "labels": ["Safe Walkway Violation", "Unauthorized Intervention"], "recording": "0_te8", "rules": {"R1": true, "R2": true}, "split": "train", "video": "f6b5371af35e9fe3"}
 {"clips": ["0_te9"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_te9", "rules": {"R1": true}, "split": "test", "video": "08417650b38fb354"}
 {"clips": ["0_tr1"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_tr1", "rules": {"R1": true}, "split": "train", "video": "73085eee7e87c9d3"}
 {"clips": ["0_tr10"], "conflicts": [], "labels": ["Safe Walkway Violation"], "recording": "0_tr10", "rules": {"R1": true}, "split": "train", "video": "e884947c3d1bb779"}
@@ -211,11 +211,11 @@
 {"clips": ["1_te10"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te10", "rules": {"R2": true}, "split": "test", "video": "f6f9c6fb282c2e1a"}
 {"clips": ["1_te11"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te11", "rules": {"R2": true}, "split": "test", "video": "c0bc265f24fc1b97"}
 {"clips": ["1_te2"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te2", "rules": {"R2": true}, "split": "test", "video": "263ff83b2e505bb4"}
-{"clips": ["1_te3"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te3", "rules": {"R2": true}, "split": "test", "video": "b916aafb0b870210"}
+{"clips": ["1_te3"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te3", "rules": {"R2": true}, "split": "train", "video": "b916aafb0b870210"}
 {"clips": ["1_te6"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te6", "rules": {"R2": true}, "split": "test", "video": "3e7db8b7bbf61810"}
 {"clips": ["1_te7"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te7", "rules": {"R2": true}, "split": "test", "video": "64da383a4abbc267"}
-{"clips": ["1_te8"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "0_tr123", "rules": {"R2": true}, "split": "test", "video": "b45535099ab215be"}
-{"clips": ["1_te9"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te9", "rules": {"R2": true}, "split": "test", "video": "e289f01d67465858"}
+{"clips": ["1_te8"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "0_tr123", "rules": {"R2": true}, "split": "train", "video": "b45535099ab215be"}
+{"clips": ["1_te9"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_te9", "rules": {"R2": true}, "split": "train", "video": "e289f01d67465858"}
 {"clips": ["1_tr10"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_tr10", "rules": {"R2": true}, "split": "train", "video": "1be022b122fa264d"}
 {"clips": ["1_tr13"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_tr13", "rules": {"R2": true}, "split": "train", "video": "e1e0a5538d045d0f"}
 {"clips": ["1_tr16"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_tr16", "rules": {"R2": true}, "split": "train", "video": "8f2ac42eb2dcf3ac"}
@@ -289,19 +289,19 @@
 {"clips": ["1_tr94"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_tr94", "rules": {"R2": true}, "split": "train", "video": "1e39f568871fdc07"}
 {"clips": ["1_tr95"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_tr95", "rules": {"R2": true}, "split": "train", "video": "eb9231b53004d937"}
 {"clips": ["1_tr96"], "conflicts": [], "labels": ["Unauthorized Intervention"], "recording": "1_tr96", "rules": {"R2": true}, "split": "train", "video": "8348e678e78abfdf"}
-{"clips": ["2_te1"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te1", "rules": {"R3": true}, "split": "test", "video": "d415c9b21dc02d55"}
-{"clips": ["2_te10"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "1_tr63", "rules": {"R3": true}, "split": "test", "video": "3468ddb9a156d80b"}
+{"clips": ["2_te1"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te1", "rules": {"R3": true}, "split": "train", "video": "d415c9b21dc02d55"}
+{"clips": ["2_te10"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "1_tr63", "rules": {"R3": true}, "split": "train", "video": "3468ddb9a156d80b"}
 {"clips": ["2_te11"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te11", "rules": {"R3": true}, "split": "test", "video": "f9a6fba0e61b94d9"}
 {"clips": ["2_te12"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te12", "rules": {"R3": true}, "split": "test", "video": "d41907f5de114dc6"}
 {"clips": ["2_te13"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te13", "rules": {"R3": true}, "split": "test", "video": "e19f83b3e2e28b5a"}
 {"clips": ["2_te2"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te2", "rules": {"R3": true}, "split": "test", "video": "fb3672844edb7095"}
 {"clips": ["2_te3"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te3", "rules": {"R3": true}, "split": "test", "video": "d046578a0ba159f1"}
-{"clips": ["2_te4"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te4", "rules": {"R3": true}, "split": "test", "video": "4dd7a65401b29b07"}
-{"clips": ["2_te5"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "1_tr38", "rules": {"R3": true}, "split": "test", "video": "0b2005ea3020b2aa"}
+{"clips": ["2_te4"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te4", "rules": {"R3": true}, "split": "train", "video": "4dd7a65401b29b07"}
+{"clips": ["2_te5"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "1_tr38", "rules": {"R3": true}, "split": "train", "video": "0b2005ea3020b2aa"}
 {"clips": ["2_te6"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te6", "rules": {"R3": true}, "split": "test", "video": "560ab206ab1fe927"}
-{"clips": ["2_te7"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te7", "rules": {"R3": true}, "split": "test", "video": "eac0990e1c7b32c6"}
-{"clips": ["2_te8"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "0_tr138", "rules": {"R3": true}, "split": "test", "video": "ed56380ba9caff42"}
-{"clips": ["2_te9"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te9", "rules": {"R3": true}, "split": "test", "video": "48ca0f80a8564365"}
+{"clips": ["2_te7"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te7", "rules": {"R3": true}, "split": "train", "video": "eac0990e1c7b32c6"}
+{"clips": ["2_te8"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "0_tr138", "rules": {"R3": true}, "split": "train", "video": "ed56380ba9caff42"}
+{"clips": ["2_te9"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_te9", "rules": {"R3": true}, "split": "train", "video": "48ca0f80a8564365"}
 {"clips": ["2_tr1"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "1_tr42", "rules": {"R3": true}, "split": "train", "video": "f6a044acb29d1a34"}
 {"clips": ["2_tr10"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_tr10", "rules": {"R3": true}, "split": "train", "video": "c5f6ab14bcd1f28d"}
 {"clips": ["2_tr100"], "conflicts": [], "labels": ["Opened Panel Cover"], "recording": "2_tr100", "rules": {"R3": true}, "split": "train", "video": "a50ebb8b829dc01b"}
@@ -487,23 +487,23 @@
 {"clips": ["3_tr8"], "conflicts": [], "labels": ["Carrying Overload with Forklift"], "recording": "3_tr8", "rules": {"R4": true}, "split": "train", "video": "7345f5cbd0baf636"}
 {"clips": ["3_tr9"], "conflicts": [], "labels": ["Carrying Overload with Forklift"], "recording": "3_tr9", "rules": {"R4": true}, "split": "train", "video": "f395c5de1c62f55f"}
 {"clips": ["4_te1"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te1", "rules": {"R1": false}, "split": "test", "video": "11049609f60c5270"}
-{"clips": ["4_te10"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr9", "rules": {"R1": false}, "split": "test", "video": "582e9e09d6cb8b54"}
-{"clips": ["4_te11"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr8", "rules": {"R1": false}, "split": "test", "video": "dc6c421853a12624"}
-{"clips": ["4_te12"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_te6", "rules": {"R1": false}, "split": "test", "video": "f78e3055b39b5a2d"}
+{"clips": ["4_te10"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr9", "rules": {"R1": false}, "split": "train", "video": "582e9e09d6cb8b54"}
+{"clips": ["4_te11"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr8", "rules": {"R1": false}, "split": "train", "video": "dc6c421853a12624"}
+{"clips": ["4_te12"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_te6", "rules": {"R1": false}, "split": "train", "video": "f78e3055b39b5a2d"}
 {"clips": ["4_te13"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te13", "rules": {"R1": false}, "split": "test", "video": "5449b7e5fd352956"}
 {"clips": ["4_te14"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te14", "rules": {"R1": false}, "split": "test", "video": "c0367327dc8e9bc9"}
 {"clips": ["4_te15"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te15", "rules": {"R1": false}, "split": "test", "video": "4418d5c14f5834e7"}
 {"clips": ["4_te16"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te16", "rules": {"R1": false}, "split": "test", "video": "f0068282a8f39d8a"}
 {"clips": ["4_te17"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te17", "rules": {"R1": false}, "split": "test", "video": "15e4c107e4fddede"}
-{"clips": ["4_te18"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr98", "rules": {"R1": false}, "split": "test", "video": "9cfc4f1b067a42c0"}
+{"clips": ["4_te18"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr98", "rules": {"R1": false}, "split": "train", "video": "9cfc4f1b067a42c0"}
 {"clips": ["4_te19"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te19", "rules": {"R1": false}, "split": "test", "video": "2824345722dec167"}
-{"clips": ["4_te2"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr141", "rules": {"R1": false}, "split": "test", "video": "2a7a19caa37888bc"}
-{"clips": ["4_te20"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "1_tr38", "rules": {"R1": false}, "split": "test", "video": "acdb777a0b069da0"}
-{"clips": ["4_te21"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr138", "rules": {"R1": false}, "split": "test", "video": "d282072e9ab19f59"}
-{"clips": ["4_te22"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr138", "rules": {"R1": false}, "split": "test", "video": "a2e021f3d9aaa548"}
-{"clips": ["4_te23"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te23", "rules": {"R1": false}, "split": "test", "video": "2e1b08d580e2ed0a"}
-{"clips": ["4_te24"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te23", "rules": {"R1": false}, "split": "test", "video": "c55825b60f053e8d"}
-{"clips": ["4_te25"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te23", "rules": {"R1": false}, "split": "test", "video": "4109d8ccfe8d5ab3"}
+{"clips": ["4_te2"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr141", "rules": {"R1": false}, "split": "train", "video": "2a7a19caa37888bc"}
+{"clips": ["4_te20"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "1_tr38", "rules": {"R1": false}, "split": "train", "video": "acdb777a0b069da0"}
+{"clips": ["4_te21"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr138", "rules": {"R1": false}, "split": "train", "video": "d282072e9ab19f59"}
+{"clips": ["4_te22"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "0_tr138", "rules": {"R1": false}, "split": "train", "video": "a2e021f3d9aaa548"}
+{"clips": ["4_te23"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te23", "rules": {"R1": false}, "split": "train", "video": "2e1b08d580e2ed0a"}
+{"clips": ["4_te24"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te23", "rules": {"R1": false}, "split": "train", "video": "c55825b60f053e8d"}
+{"clips": ["4_te25"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te23", "rules": {"R1": false}, "split": "train", "video": "4109d8ccfe8d5ab3"}
 {"clips": ["4_te3"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te3", "rules": {"R1": false}, "split": "test", "video": "e26989d48d4be604"}
 {"clips": ["4_te5"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te5", "rules": {"R1": false}, "split": "test", "video": "e1625075af049a64"}
 {"clips": ["4_te6"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_te6", "rules": {"R1": false}, "split": "test", "video": "60a0181ccf9a1748"}
@@ -558,20 +558,20 @@
 {"clips": ["4_tr7"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "1_tr63", "rules": {"R1": false}, "split": "train", "video": "49f07f3eb4a47fea"}
 {"clips": ["4_tr8"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "4_tr8", "rules": {"R1": false}, "split": "train", "video": "f9f0ebf8eb5f56c7"}
 {"clips": ["4_tr9"], "conflicts": [], "labels": ["Safe Walkway"], "recording": "1_tr51", "rules": {"R1": false}, "split": "train", "video": "bae0ef03f546ecc0"}
-{"clips": ["5_te1"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "1_tr42", "rules": {"R2": false}, "split": "test", "video": "f0dcc960126cb82e"}
+{"clips": ["5_te1"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "1_tr42", "rules": {"R2": false}, "split": "train", "video": "f0dcc960126cb82e"}
 {"clips": ["5_te10"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "5_te10", "rules": {"R2": false}, "split": "test", "video": "caa1887e4ae637ec"}
-{"clips": ["5_te11"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr42", "rules": {"R2": false}, "split": "test", "video": "f443fea39b37bb1f"}
-{"clips": ["5_te12"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr87", "rules": {"R2": false}, "split": "test", "video": "ac9846a67d2c9224"}
+{"clips": ["5_te11"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr42", "rules": {"R2": false}, "split": "train", "video": "f443fea39b37bb1f"}
+{"clips": ["5_te12"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr87", "rules": {"R2": false}, "split": "train", "video": "ac9846a67d2c9224"}
 {"clips": ["5_te14"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "5_te14", "rules": {"R2": false}, "split": "test", "video": "8e23bbff83098289"}
 {"clips": ["5_te15"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "5_te15", "rules": {"R2": false}, "split": "test", "video": "af1df2c5f05e707b"}
 {"clips": ["5_te2"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "5_te2", "rules": {"R2": false}, "split": "test", "video": "fe17f0a40b412faa"}
-{"clips": ["5_te3"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "1_tr38", "rules": {"R2": false}, "split": "test", "video": "f64ca316c74957b8"}
-{"clips": ["5_te4"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_te1", "rules": {"R2": false}, "split": "test", "video": "4f1fad10d3b544df"}
-{"clips": ["5_te5"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr138", "rules": {"R2": false}, "split": "test", "video": "01540da0d0c1842c"}
-{"clips": ["5_te6"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr138", "rules": {"R2": false}, "split": "test", "video": "ad4a802ab5829709"}
-{"clips": ["5_te7"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr133", "rules": {"R2": false}, "split": "test", "video": "2aba75a51ca08cf8"}
-{"clips": ["5_te8"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr133", "rules": {"R2": false}, "split": "test", "video": "fc9e9f0c8f7c744f"}
-{"clips": ["5_te9"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr61", "rules": {"R2": false}, "split": "test", "video": "c77d0e3c3a0cf31c"}
+{"clips": ["5_te3"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "1_tr38", "rules": {"R2": false}, "split": "train", "video": "f64ca316c74957b8"}
+{"clips": ["5_te4"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_te1", "rules": {"R2": false}, "split": "train", "video": "4f1fad10d3b544df"}
+{"clips": ["5_te5"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr138", "rules": {"R2": false}, "split": "train", "video": "01540da0d0c1842c"}
+{"clips": ["5_te6"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr138", "rules": {"R2": false}, "split": "train", "video": "ad4a802ab5829709"}
+{"clips": ["5_te7"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr133", "rules": {"R2": false}, "split": "train", "video": "2aba75a51ca08cf8"}
+{"clips": ["5_te8"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr133", "rules": {"R2": false}, "split": "train", "video": "fc9e9f0c8f7c744f"}
+{"clips": ["5_te9"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr61", "rules": {"R2": false}, "split": "train", "video": "c77d0e3c3a0cf31c"}
 {"clips": ["5_tr1"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "1_tr42", "rules": {"R2": false}, "split": "train", "video": "dc8d8071c14a9ca8"}
 {"clips": ["5_tr10"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr85", "rules": {"R2": false}, "split": "train", "video": "b8ca564247fa3019"}
 {"clips": ["5_tr11"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "5_tr11", "rules": {"R2": false}, "split": "train", "video": "f2af62980f2accce"}
@@ -596,17 +596,17 @@
 {"clips": ["5_tr8"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "0_tr133", "rules": {"R2": false}, "split": "train", "video": "8daff6f027cd526c"}
 {"clips": ["5_tr9"], "conflicts": [], "labels": ["Authorized Intervention"], "recording": "2_tr85", "rules": {"R2": false}, "split": "train", "video": "7314373fd7f162ac"}
 {"clips": ["6_te1"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te1", "rules": {"R3": false}, "split": "test", "video": "059bdb43c38140d1"}
-{"clips": ["6_te10"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "test", "video": "070f88742836fc0c"}
-{"clips": ["6_te12"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_tr15", "rules": {"R3": false}, "split": "test", "video": "8c68b419e195b935"}
-{"clips": ["6_te13"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "0_tr143", "rules": {"R3": false}, "split": "test", "video": "36f9ab99701df73b"}
+{"clips": ["6_te10"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "train", "video": "070f88742836fc0c"}
+{"clips": ["6_te12"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_tr15", "rules": {"R3": false}, "split": "train", "video": "8c68b419e195b935"}
+{"clips": ["6_te13"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "0_tr143", "rules": {"R3": false}, "split": "train", "video": "36f9ab99701df73b"}
 {"clips": ["6_te2"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te2", "rules": {"R3": false}, "split": "test", "video": "3bcceb8943d16143"}
-{"clips": ["6_te3"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te3", "rules": {"R3": false}, "split": "test", "video": "dbcccdf20d432241"}
-{"clips": ["6_te4"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te4", "rules": {"R3": false}, "split": "test", "video": "053f4513417dafe0"}
-{"clips": ["6_te5"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "test", "video": "547f4a1d622b9fee"}
+{"clips": ["6_te3"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te3", "rules": {"R3": false}, "split": "train", "video": "dbcccdf20d432241"}
+{"clips": ["6_te4"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te4", "rules": {"R3": false}, "split": "train", "video": "053f4513417dafe0"}
+{"clips": ["6_te5"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "train", "video": "547f4a1d622b9fee"}
 {"clips": ["6_te6"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te6", "rules": {"R3": false}, "split": "test", "video": "20ebf639e04ffcbe"}
-{"clips": ["6_te7"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te3", "rules": {"R3": false}, "split": "test", "video": "275d2d77405512a1"}
-{"clips": ["6_te8"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "test", "video": "41acc24271276df8"}
-{"clips": ["6_te9"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "test", "video": "7434951bbc7f87ba"}
+{"clips": ["6_te7"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te3", "rules": {"R3": false}, "split": "train", "video": "275d2d77405512a1"}
+{"clips": ["6_te8"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "train", "video": "41acc24271276df8"}
+{"clips": ["6_te9"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "4_te23", "rules": {"R3": false}, "split": "train", "video": "7434951bbc7f87ba"}
 {"clips": ["6_tr1"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "0_tr132", "rules": {"R3": false}, "split": "train", "video": "7540b01edad66702"}
 {"clips": ["6_tr10"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_tr10", "rules": {"R3": false}, "split": "train", "video": "bb34832745e2eb8d"}
 {"clips": ["6_tr11"], "conflicts": [], "labels": ["Closed Panel Cover"], "recording": "6_te3", "rules": {"R3": false}, "split": "train", "video": "49ebe826359681f3"}

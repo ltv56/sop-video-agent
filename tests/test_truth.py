@@ -62,6 +62,15 @@ def test_clips_sharing_footage_join_one_recording(tmp_path: Path) -> None:
     assert by_clip["a1"].recording == "a1"
 
 
+def test_test_videos_sharing_footage_with_train_belong_to_train(tmp_path: Path) -> None:
+    for clip_id, data in CONTENT.items():
+        (tmp_path / f"{clip_id}.mp4").write_bytes(data)
+    table = TruthTable(build_truth(LABELS, tmp_path, shared=[("e1", "d1")]))
+    assert table.by_clip()["c1"].split == "train"
+    scored = score_run(run_over("test", {"c1": True, "d1": True}), table)
+    assert (scored.videos, scored.dropped) == (0, 2)
+
+
 def result(rule_id: str, flagged: bool) -> CheckResult:
     return CheckResult(rule_id, Verdict(flagged, None, None, "", False), Usage(1, 1, 1.0), "raw")
 
