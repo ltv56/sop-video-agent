@@ -4,6 +4,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, StrictStr
 
+from sop_video_agent.cache import open_cache
 from sop_video_agent.eval import bootstrap_metric, false_alarm_rate, rule_metrics
 from sop_video_agent.pipeline import RunConfig, RunResult, load_run
 from sop_video_agent.report import (
@@ -170,6 +171,12 @@ def publish(results_dir: Path, readme: Path, boot_n: int = 1000) -> None:
     missing = {rid for pair in bench.comparisons for rid in pair} - runs.keys()
     if missing:
         raise ValueError(f"comparisons name runs not listed in runs: {sorted(missing)}")
+    # A published number must be checkable: each run ships the answers it replays from.
+    for rid in runs:
+        tape = results_dir / "cassettes" / f"{rid}.jsonl"
+        if not tape.exists():
+            raise ValueError(f"no cassette for {rid}; write {tape} with sva verify --cassette")
+        open_cache(tape)
     labels_path = results_dir / bench.labels if bench.labels else None
     truth = load_truth(labels_path) if labels_path else None
 

@@ -112,6 +112,8 @@ def test_eval_command_publishes_results(tmp_path: Path) -> None:
     config = RunConfig(model="m", fps=1.0, max_frames=8, split="train")
     label = ClipLabel("c1", "c1.mp4", "train", "Safe Carrying", "R4", False)
     save_run(RunResult("abc", config, [ClipRun(label, 5.0, [])]), results / "abc.json")
+    (results / "cassettes").mkdir()
+    (results / "cassettes" / "abc.jsonl").write_text("", encoding="utf-8")
     (results / "benchmark.yaml").write_text('runs: ["abc"]\n', encoding="utf-8")
     readme = tmp_path / "README.md"
     readme.write_text("<!-- results:begin -->\n<!-- results:end -->\n", encoding="utf-8")
