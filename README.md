@@ -28,7 +28,7 @@ make run                    # API: POST /videos, GET /search, GET /health
 
 ## Checking rules
 
-Rules live in [config/rules.yaml](config/rules.yaml). `sva run` sends sampled frames and one question per rule to any OpenAI-compatible vision model, for example one served by vLLM. Without a local GPU, [notebooks/colab_run.ipynb](notebooks/colab_run.ipynb) runs the same commands on a free Colab T4.
+Rules live in [config/rules.yaml](config/rules.yaml). `sva run` sends sampled frames and one question per rule to any OpenAI-compatible vision model, for example one served by vLLM. Without a local GPU, [notebooks/colab_run.ipynb](notebooks/colab_run.ipynb) runs the same commands on a free Colab T4. From a terminal (Linux, macOS or WSL, with the Colab CLI logged in), `scripts/colab-run.sh --recheck r1 ...` does it without the browser: it starts a T4 runtime, uploads `data/vlm_cache.sqlite` so cached answers are not asked again, runs `sva run` in the background with the given arguments, then downloads the run file and the cache (as `data/vlm_cache_remote.sqlite`, to merge with `sva cache-merge`). It leaves the runtime running for the next run; stop it with `colab stop -s sva`.
 
 ```bash
 sva fetch --split train --per-label 20       # dev subset: at most 20 clips per class
