@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 
@@ -130,6 +131,17 @@ def _recheck_line(run: RunResult) -> list[str]:
     return [f"- recheck `{name}`: {looked} {flags} looked at again, {dropped} dropped"]
 
 
+def _zones_line(run: RunResult) -> list[str]:
+    if run.config.zones == "none":
+        return []
+    found = Counter(c.camera for c in run.clips if c.camera)
+    names = ", ".join(f"{cam} {n}" for cam, n in sorted(found.items()))
+    return [
+        f"- zones `{run.config.zones}`: camera found for {found.total()} of {len(run.clips)} "
+        f"clips ({names}); a rule with a zone in that camera is checked by the person detector"
+    ]
+
+
 def render_trace(run: RunResult, clip_id: str) -> str:
     clip = {c.label.clip_id: c for c in run.clips}[clip_id]
     lines = [f"Clip {clip_id}: {clip.label.label}, {clip.duration_s:.1f} s, run {run.run_id}"]
@@ -167,6 +179,7 @@ def render_report(run: RunResult, boot_n: int = 1000, truth: TruthTable | None =
         f"- clips: {len(run.clips)} from split `{cfg.split}` ({subset}seed {seed}), "
         f"{cfg.workers} in parallel",
         *_agent_line(run),
+        *_zones_line(run),
         *_recheck_line(run),
         scoring.line,
         *_provenance(meta, cfg.rules, cfg.clip_set),

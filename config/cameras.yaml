@@ -1,0 +1,21 @@
+# The dataset's fixed cameras, drawn from dev clips only.
+# A clip belongs to the camera whose reference (first frames of its dev clips, median,
+# 64x36 grey) is closest to the clip's first frame, if the mean difference is at most max_diff.
+# On dev, clips are at most 17.5 from their own camera and at least 33.7 from any other.
+# Zones are polygons in 0-1 image coordinates (x right, y down), keyed by rule id.
+max_diff: 25
+cameras:
+  - id: aisle-wide
+    reference: cameras/aisle-wide.png
+    zones:
+      # grey aisle between the left yellow line and the green walkway, up to the far door
+      R1: [[0.605, 1.0], [0.675, 0.62], [0.72, 0.30], [0.775, 0.30], [0.835, 0.60], [0.89, 1.0]]
+  - id: press
+    reference: cameras/press.png
+    zones:
+      # grey aisle between the yellow line by the press and the green walkway
+      R1:
+        [[0.53, 1.0], [0.575, 0.60], [0.62, 0.25], [0.645, 0.0], [0.73, 0.0], [0.82, 0.40],
+         [0.87, 0.75], [0.905, 1.0]]
+  - id: forklift
+    reference: cameras/forklift.png

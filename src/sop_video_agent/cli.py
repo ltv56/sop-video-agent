@@ -29,6 +29,7 @@ from sop_video_agent.results import publish
 from sop_video_agent.rules import load_rules
 from sop_video_agent.truth import TruthTable, build_truth, load_truth, save_truth
 from sop_video_agent.vlm import OpenAICompatClient
+from sop_video_agent.zones import ZONES, CachedDetector, TorchDetector, load_cameras
 
 DEFAULT_ROOT = Path("data/behaviours")
 
@@ -47,7 +48,9 @@ def code_version() -> str:
         return ""
 
 
-def verify_saved_run(run_file: Path, cache: Path, rules_file: Path, root: Path) -> None:
+def verify_saved_run(
+    run_file: Path, cache: Path, rules_file: Path, root: Path, cameras_file: Path
+) -> None:
     if not cache.exists():
         raise SystemExit(f"no cache at {cache}")
     saved = load_run(run_file)
@@ -56,8 +59,12 @@ def verify_saved_run(run_file: Path, cache: Path, rules_file: Path, root: Path) 
     store = VLMCache(cache)
     vlm = CachedVLM(client, store, "replay")
     chat = CachedChat(client, store, "replay")
+    detector = CachedDetector(TorchDetector(), store, "replay")
+    cameras = load_cameras(cameras_file) if cfg.zones != "none" else None
     try:
-        problems = verify_run(saved, load_rules(rules_file), vlm, root, chat=chat)
+        problems = verify_run(
+            saved, load_rules(rules_file), vlm, root, chat=chat, detector=detector, cameras=cameras
+        )
     except ReplayMiss as err:
         raise SystemExit(f"an answer of run {saved.run_id} is not in the cache: {err}") from err
     except ValueError as err:
@@ -161,6 +168,13 @@ def main(argv: list[str] | None = None) -> None:
         choices=["none", *RECHECKS],
         help="look again, closer, at every rule the first look flags",
     )
+    run.add_argument(
+        "--zones",
+        default="none",
+        choices=["none", *ZONES],
+        help="check rules that have a floor zone in the clip's camera with a person detector",
+    )
+    run.add_argument("--cameras", type=Path, default=Path("config/cameras.yaml"))
     run.add_argument("--max-frames", type=int, default=8)
     run.add_argument("--mode", choices=["record", "replay"], default="record")
     run.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
@@ -176,6 +190,7 @@ def main(argv: list[str] | None = None) -> None:
     verify.add_argument("run_file", type=Path)
     verify.add_argument("--cache", type=Path, default=Path("data/vlm_cache.sqlite"))
     verify.add_argument("--rules", type=Path, default=Path("config/rules.yaml"))
+    verify.add_argument("--cameras", type=Path, default=Path("config/cameras.yaml"))
 
     template = sub.add_parser("chat-template", help="add tool calling to a model's template")
     template.add_argument("--model", required=True)
@@ -222,6 +237,9 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit("the agent checks rules one at a time; drop --ask all")
         if args.agent != "none" and args.recheck != "none":
             raise SystemExit("the agent makes its own closer looks; drop --recheck")
+        if args.agent != "none" and args.zones != "none":
+            raise SystemExit("zones work with the fixed pipeline only; drop --agent")
+        cameras = load_cameras(args.cameras) if args.zones != "none" else None
         labels = [
             lab
             for lab in behaviours.read_manifest(root / "manifest.jsonl")
@@ -260,6 +278,8 @@ def main(argv: list[str] | None = None) -> None:
             agent=args.agent,
             max_steps=args.max_steps if args.agent != "none" else 0,
             recheck=args.recheck,
+            zones=args.zones,
+            cameras=cameras.digest if cameras else "",
         )
         path = args.out / f"{resolve_config(config, rules, labels).digest()}.json"
         if path.exists() and not args.overwrite:
@@ -267,6 +287,7 @@ def main(argv: list[str] | None = None) -> None:
         store = VLMCache(args.cache)
         vlm = CachedVLM(client, store, args.mode)
         chat = CachedChat(client, store, args.mode)
+        detector = CachedDetector(TorchDetector(), store, args.mode)
         started_at = datetime.now(UTC).isoformat(timespec="seconds")
         start = time.perf_counter()
         result = run_pipeline(
@@ -277,11 +298,13 @@ def main(argv: list[str] | None = None) -> None:
             config,
             on_clip=lambda i, n: print(f"{i}/{n}", flush=True),
             chat=chat,
+            detector=detector,
+            cameras=cameras,
         )
         meta = RunMeta(
             mode=args.mode,
-            model_calls=vlm.model_calls + chat.model_calls,
-            cache_hits=vlm.cache_hits + chat.cache_hits,
+            model_calls=vlm.model_calls + chat.model_calls + detector.model_calls,
+            cache_hits=vlm.cache_hits + chat.cache_hits + detector.cache_hits,
             started_at=started_at,
             wall_s=round(time.perf_counter() - start, 1),
             code_version=code_version(),
@@ -309,7 +332,7 @@ def main(argv: list[str] | None = None) -> None:
         publish(args.results, args.readme)
         print(f"rendered {args.results} and {args.readme}")
     elif args.command == "verify":
-        verify_saved_run(args.run_file, args.cache, args.rules, root)
+        verify_saved_run(args.run_file, args.cache, args.rules, root, args.cameras)
     elif args.command == "chat-template":
         original = chat_template.read_chat_template(args.model)
         if "tools" in original:
