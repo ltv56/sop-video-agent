@@ -140,7 +140,7 @@ Paired comparisons. A change counts as better or worse only when the 95% CI of t
 - [Safe and Unsafe Behaviours](https://data.mendeley.com/datasets/xjmtb22pff/1), CC BY 4.0: 691 labelled clips from factory cameras, eight classes mapped to rules R1–R4. `sva fetch` downloads it from the [Hugging Face copy](https://huggingface.co/datasets/yangyayaa/Safe_and_Unsafe_Behaviours) and keeps its train/test split.
 - [NVIDIA PhysicalAI SDG-Warehouse](https://huggingface.co/datasets/nvidia/PhysicalAI-WorldModel-Synthetic-Warehouse-Operations-Scenes): planned for the forklift and fire rules.
 
-Videos are not stored in this repository.
+Videos are not stored in this repository. [DATA_LICENSES.md](DATA_LICENSES.md) gives the credits, the files derived from the dataset that are published here, and the licenses of the model weights.
 
 ## Disclaimer
 
