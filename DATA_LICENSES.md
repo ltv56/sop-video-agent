@@ -13,6 +13,7 @@ This repository does publish material derived from the dataset, under the same l
 | File | Derived from | Change |
 | --- | --- | --- |
 | [eval/labels.jsonl](eval/labels.jsonl) | clip names, class folders, file contents | one row per distinct video (copies found by file hash), with the classes of every copy joined and mapped to rules R1–R4 |
+| [eval/overlaps.jsonl](eval/overlaps.jsonl) | frames of every clip | pairs of clips that share footage, with time offset and match scores; no frames |
 | [config/cameras/](config/cameras) | first frame of one clip per camera | reduced to 64×36 grey thumbnails, used to recognise the camera |
 | [results/](results) and [results/cassettes/](results/cassettes) | clips sent to a model | model answers about the clips (text, boxes, token counts), no frames |
 
