@@ -150,8 +150,18 @@ def test_verify_command_replays_a_saved_run(sample_video: Path, tmp_path: Path) 
     with pytest.raises(SystemExit, match="no cache"):
         cli.main([*argv, "--cache", str(tmp_path / "missing.sqlite")])
     VLMCache(tmp_path / "empty.sqlite")
+    tape = tmp_path / "tapes" / "run.jsonl"
     with pytest.raises(SystemExit, match="not in the cache"):
-        cli.main([*argv, "--cache", str(tmp_path / "empty.sqlite")])
+        cli.main([*argv, "--cache", str(tmp_path / "empty.sqlite"), "--cassette", str(tape)])
+    assert not tape.exists()
+
+    with pytest.raises(SystemExit, match="jsonl"):
+        cache = str(tmp_path / "c.sqlite")
+        cli.main([*argv, "--cache", cache, "--cassette", cache])
+    VLMCache(tmp_path / "c.sqlite").put_raw("other run", {"text": "x"})
+    cli.main([*argv, "--cache", str(tmp_path / "c.sqlite"), "--cassette", str(tape)])
+    assert "other run" not in tape.read_text(encoding="utf-8")
+    cli.main([*argv, "--cache", str(tape)])
 
 
 def test_cache_merge_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

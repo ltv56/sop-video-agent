@@ -29,15 +29,21 @@ class MergeStats:
 
 
 class VLMCache:
-    def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(path, check_same_thread=False)
+    def __init__(self, path: Path | None) -> None:
+        """Open the cache at path; None keeps it in memory."""
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path or ":memory:", check_same_thread=False)
         self._lock = threading.Lock()
         self._db.execute("CREATE TABLE IF NOT EXISTS calls (key TEXT PRIMARY KEY, response TEXT)")
+        # Keys of the answers handed out, for save_cassette.
+        self.read: set[str] = set()
 
     def get_raw(self, key: str) -> dict[str, Any] | None:
         with self._lock:
             row = self._db.execute("SELECT response FROM calls WHERE key = ?", (key,)).fetchone()
+            if row:
+                self.read.add(key)
         return dict(json.loads(row[0])) if row else None
 
     def put_raw(self, key: str, response: dict[str, Any]) -> None:
@@ -74,6 +80,39 @@ class VLMCache:
             else:
                 conflicts.append(key)
         return MergeStats(added, same, conflicts)
+
+
+def save_cassette(cache: VLMCache, path: Path) -> int:
+    """Write the answers the cache handed out to path, one JSON line each, sorted by key.
+
+    A cassette holds one run's answers only, so two recordings of the same request (r1 and r2
+    asked some probes twice) never have to share one file. Text and sorted, so saving again
+    gives the same bytes and git diffs stay readable.
+    """
+    lines = []
+    for key in sorted(cache.read):
+        line = {"key": key, "response": cache.get_raw(key)}
+        lines.append(json.dumps(line, sort_keys=True) + "\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    part.write_text("".join(lines), encoding="utf-8", newline="\n")
+    part.replace(path)
+    return len(lines)
+
+
+def open_cache(path: Path) -> VLMCache:
+    """Open a cache file, or load a cassette (.jsonl) into memory."""
+    if path.suffix != ".jsonl":
+        return VLMCache(path)
+    cache = VLMCache(None)
+    seen = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if row["key"] in seen:
+            raise ValueError(f"{path} holds key {row['key']} twice")
+        seen.add(row["key"])
+        cache.put_raw(row["key"], row["response"])
+    return cache
 
 
 def _answer(response: dict[str, Any]) -> dict[str, Any]:
