@@ -90,6 +90,8 @@ The second look (`recheck r1`) removes about a third of the false alarms and kee
 
 The agent (`a3`) has the lowest false-alarm rate, but it gets there by dropping true flags as well: against `recheck r1` it is worse on R1 and R2 and not clearly better on false alarms. With a 7B planner, the fixed second look works better than letting the model decide where to look.
 
+Floor zones (`zones z1`, R1 only, on top of `recheck r1`) catch more walking violations than the second look (R1 recall 0.76 → 0.92, 23 of 25 videos; the CI just touches 0), but false alarms do not fall. The flagged clean clips show why. The detector finds people in the aisle in most clips filed under the other classes, and the ones checked by eye really do show someone walking down the grey aisle: in 6_tr2, filed as a closed cabinet, a man walks down the middle of it. By the rule these are violations. By the labels, which only name the class a clip was filed under, they count as false alarms. So the labels cannot score R1 fairly until every clip has an R1 label. This run's latency mixes the T4's recorded answer times with the detector's time on a laptop CPU.
+
 <!-- results:begin -->
 Model: `Qwen/Qwen2.5-VL-7B-Instruct-AWQ`. Each cell has a 95% bootstrap CI over videos. False alarms is the share of clean videos with at least one flag.
 
@@ -104,6 +106,7 @@ Labels: per video from [eval/labels.jsonl](eval/labels.jsonl) `a9e1b9320050`: 69
 | [4d17022309d3](results/4d17022309d3.md) | pipeline + recheck `r2` | `v1` | 1024 px | 158 dev videos | 0.40 [0.27, 0.52] | 0.26 [0.09, 0.40] | 0.22 [0.05, 0.39] | 0.62 [0.42, 0.78] | 0.66 [0.58, 0.75] | 78.6 s (4 parallel) | 12.6 M |
 | [eed366b45e7d](results/eed366b45e7d.md) | agent `a3` | `v1` | 1024 px | 158 dev videos | 0.19 [0.08, 0.31] | 0.11 [0.00, 0.22] | 0.42 [0.25, 0.58] | 0.58 [0.37, 0.73] | 0.56 [0.48, 0.64] | 63.2 s (4 parallel) | 14.3 M |
 | [97cb86abb1c7](results/97cb86abb1c7.md) | pipeline + recheck `r3` | `v1` | 1024 px | 158 dev videos | 0.39 [0.27, 0.51] | 0.26 [0.09, 0.41] | 0.49 [0.35, 0.61] | 0.62 [0.42, 0.78] | 0.81 [0.75, 0.88] | 70.9 s (4 parallel) | 12.2 M |
+| [5885b7789291](results/5885b7789291.md) | pipeline + zones `z1` + recheck `r1` | `v1` | 1024 px | 158 dev videos | 0.40 [0.29, 0.52] | 0.26 [0.09, 0.41] | 0.40 [0.19, 0.58] | 0.62 [0.42, 0.78] | 0.70 [0.62, 0.78] | 52.0 s (4 parallel) | 9.4 M |
 
 Paired comparisons. A change counts as better or worse only when the 95% CI of the difference excludes 0.
 
@@ -116,6 +119,8 @@ Paired comparisons. A change counts as better or worse only when the 95% CI of t
 - [eaa24f550cb5 → eed366b45e7d](results/compare-eaa24f550cb5-eed366b45e7d.md), changed agent none → a3; max_steps 0 → 16; recheck r1 → none. Better: none. Worse: R1 F1 (-0.20 [-0.33, -0.06]), R2 F1 (-0.15 [-0.28, -0.03]). No clear difference: R3 F1, R4 F1, false-alarm rate.
 - [ac4903320342 → 97cb86abb1c7](results/compare-ac4903320342-97cb86abb1c7.md), changed recheck none → r3; workers 1 → 4. Better: R2 F1 (+0.07 [+0.02, +0.12]), false-alarm rate (-0.11 [-0.16, -0.06]). Worse: none. No clear difference: R1 F1, R3 F1, R4 F1.
 - [eaa24f550cb5 → 97cb86abb1c7](results/compare-eaa24f550cb5-97cb86abb1c7.md), changed recheck r1 → r3. Better: none. Worse: false-alarm rate (+0.15 [+0.09, +0.21]). No clear difference: R1 F1, R2 F1, R3 F1, R4 F1.
+- [ac4903320342 → 5885b7789291](results/compare-ac4903320342-5885b7789291.md), changed recheck none → r1; workers 1 → 4; zones none → z1. Better: R2 F1 (+0.07 [+0.02, +0.12]), false-alarm rate (-0.23 [-0.31, -0.14]). Worse: none. No clear difference: R1 F1, R3 F1, R4 F1.
+- [eaa24f550cb5 → 5885b7789291](results/compare-eaa24f550cb5-5885b7789291.md), changed zones none → z1. Better: none. Worse: none. No clear difference: R1 F1, R2 F1, R3 F1, R4 F1, false-alarm rate.
 <!-- results:end -->
 
 ### Known limitations
