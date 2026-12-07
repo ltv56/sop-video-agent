@@ -24,6 +24,7 @@ sva index                   # embeds clips at 1 fps
 sva search "forklift carrying too many blocks"
 sva eval-search             # Recall@5 on eval/queries.json
 make run                    # API: POST /videos, GET /search, GET /health
+docker compose up --build   # the same API in a container (CPU-only torch, ~1.9 GB image)
 ```
 
 ## Checking rules
