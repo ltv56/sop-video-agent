@@ -6,3 +6,5 @@ notes
 __pycache__
 *.mp4
 data
+dashboard/node_modules
+dashboard/dist
