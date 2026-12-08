@@ -70,3 +70,28 @@ export const VERDICTS: Verdict[] = [
   { clip_id: "2_tr112", label: "Safe Walkway", rule: "R1", truth: false, a: true, b: false, status: "fixed" },
   { clip_id: "4_tr9", label: "Closed Panel Cover", rule: "R3", truth: false, a: true, b: false, status: "fixed" },
 ];
+
+type ClipDetail = components["schemas"]["ClipDetail"];
+
+const answer = (violation: boolean, explanation: string) => ({
+  violation,
+  start_s: null,
+  end_s: null,
+  explanation,
+  latency_s: 20,
+  calls: 1,
+});
+
+export function clipDetail(clip_id: string): ClipDetail {
+  const v = VERDICTS.find((x) => x.clip_id === clip_id)!;
+  return {
+    clip_id,
+    label: v.label,
+    duration_s: 6,
+    camera: "",
+    rules: [
+      { rule: v.rule, truth: v.truth, a: answer(v.a, `A on ${clip_id}`), b: answer(v.b, `B on ${clip_id}`) },
+      { rule: "R2", truth: false, a: answer(false, "no one at the panel"), b: answer(false, "no one at the panel") },
+    ],
+  };
+}

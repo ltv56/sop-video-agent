@@ -5,25 +5,25 @@ import { MetricTable } from "./MetricTable";
 import type { Pair } from "./pair";
 import { Verdicts } from "./Verdicts";
 
-type Props = { pair: Pair; labels: Map<string, string> };
+type Props = { pair: Pair; labels: Map<string, string>; clip: string; onClip: (clip: string) => void };
 
-export function Compare({ pair, labels }: Props) {
+export function Compare({ pair, labels, clip, onClip }: Props) {
   if (!pair.a || !pair.b) return <Empty title="Pick two runs to compare" note="Choose A and B at the top." />;
   if (pair.a === pair.b) return <Empty title="Pick two different runs" note="A and B are the same run." />;
   const labelA = labels.get(pair.a) ?? pair.a;
   const labelB = labels.get(pair.b) ?? pair.b;
-  return <Panels pair={pair} labelA={labelA} labelB={labelB} />;
+  return <Panels pair={pair} labelA={labelA} labelB={labelB} clip={clip} onClip={onClip} />;
 }
 
 type PanelProps = { pair: Pair; labelA: string; labelB: string };
 
-function Panels(props: PanelProps) {
+function Panels({ clip, onClip, ...props }: PanelProps & { clip: string; onClip: (clip: string) => void }) {
   const [scope, setScope] = useState("");
   return (
-    <>
+    <div className={clip ? "split open" : "split"}>
       <Metrics {...props} scope={scope} onScope={setScope} />
-      <Verdicts {...props} scope={scope} onScope={setScope} />
-    </>
+      <Verdicts {...props} scope={scope} onScope={setScope} clip={clip} onClip={onClip} />
+    </div>
   );
 }
 

@@ -54,3 +54,20 @@ export function useVerdicts(a: string, b: string) {
     },
   });
 }
+
+export type ClipDetail = components["schemas"]["ClipDetail"];
+
+export function useClip(a: string, b: string, clip: string) {
+  return useQuery({
+    queryKey: ["clip", a, b, clip],
+    enabled: Boolean(a && b && clip),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/clip", { params: { query: { a, b, clip } } });
+      if (error || !data) throw new Error(detail(error));
+      return data;
+    },
+  });
+}
+
+export const frameUrl = (clip: string, t: number, w: number) =>
+  `/api/frame?${new URLSearchParams({ clip, t: String(t), w: String(w) })}`;
