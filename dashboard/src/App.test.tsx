@@ -100,4 +100,15 @@ describe("App", () => {
     const main = await screen.findByRole("main");
     expect(await within(main).findByText(/needs two runs over the same clips/)).toBeInTheDocument();
   });
+
+  it("lists every metric's A, B and B − A with its CI in a table", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(COMPARE.metrics.length + 1);
+    const recall = within(table).getByRole("row", { name: /R1 recall/ });
+    expect(recall).toHaveTextContent("R1 recall1.000.76−0.24−0.42 to −0.09");
+    expect(within(table).getByRole("columnheader", { name: "B · pipeline + recheck r1" })).toBeInTheDocument();
+  });
 });

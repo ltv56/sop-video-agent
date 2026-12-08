@@ -1,7 +1,8 @@
 import { useCompare } from "./api/client";
+import { MetricTable } from "./MetricTable";
 import type { Pair } from "./pair";
 
-export function Compare({ pair }: { pair: Pair }) {
+export function Compare({ pair, labels }: { pair: Pair; labels: Map<string, string> }) {
   const cmp = useCompare(pair.a, pair.b);
   if (!pair.a || !pair.b) return <Empty title="Pick two runs to compare" note="Choose A and B at the top." />;
   if (pair.a === pair.b) return <Empty title="Pick two different runs" note="A and B are the same run." />;
@@ -17,6 +18,7 @@ export function Compare({ pair }: { pair: Pair }) {
         </span>
       </div>
       <p className="mut">Changed: {c.changed.length ? c.changed.join("; ") : "nothing recorded"}</p>
+      <MetricTable metrics={c.metrics} labelA={labels.get(c.a) ?? c.a} labelB={labels.get(c.b) ?? c.b} />
     </section>
   );
 }

@@ -29,7 +29,7 @@ export function App() {
           {runs.data && <RunList runs={runs.data} labels={labels} />}
         </aside>
         <main className="main">
-          <Compare pair={pair} />
+          <Compare pair={pair} labels={labels} />
         </main>
       </div>
     </div>
