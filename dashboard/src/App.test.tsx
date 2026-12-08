@@ -169,6 +169,16 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: /Broke/ })).toHaveTextContent("Broke1");
   });
 
+  it("drops a thumbnail that cannot load instead of showing a broken image", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    const list = await screen.findByRole("list", { name: "Changed verdicts" });
+    fireEvent.error(list.querySelector("img")!);
+    expect(list.querySelectorAll("img")).toHaveLength(2);
+    expect(list.querySelectorAll(".th")).toHaveLength(3);
+  });
+
   it("shows what the truth, A and B said in a verdict's tooltip", async () => {
     history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
     serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });

@@ -909,3 +909,11 @@ button.fr {
 .tm input {
   width: 100%;
 }
+.dr .th {
+  width: 54px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--soft);
+  display: block;
+  overflow: hidden;
+}

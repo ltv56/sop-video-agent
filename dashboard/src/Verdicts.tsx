@@ -30,6 +30,16 @@ function verdictTip(v: Verdict, labelA: string, labelB: string): Tip {
   };
 }
 
+/** A fixed-size slot, so rows keep their layout when the dataset (and so the picture) is missing. */
+function Thumb({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="th">
+      {!failed && <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />}
+    </span>
+  );
+}
+
 export const Icon = ({ status }: { status: Verdict["status"] }) => (
   <i className={`ic ${status}`} aria-label={status}>
     {status === "fixed" ? "✓" : "✕"}
@@ -117,7 +127,7 @@ export function Verdicts({ pair, labelA, labelB, scope, onScope, clip, onClip }:
                 {...opens(v.clip_id, onClip)}
               >
                 {/* first frame: a later one decodes from the start of the clip, ~1 s each */}
-              <img src={frameUrl(v.clip_id, 0, 96)} alt="" loading="lazy" />
+              <Thumb src={frameUrl(v.clip_id, 0, 96)} />
               <span className="cid">{v.clip_id}</span>
                 <span className="cls">{v.label}</span>
                 <span className="rb">{v.rule}</span>
