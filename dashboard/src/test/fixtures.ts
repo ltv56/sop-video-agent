@@ -27,7 +27,7 @@ export const RUNS = [
   run({ run_id: "17b0004b34d4", max_side: 640 }),
   run(),
   run({ run_id: "aa5fa8451224", prompt_version: "v3" }),
-  run({ run_id: "eaa24f550cb5", method: "pipeline + recheck r1", false_alarms: 0.66, workers: 4 }),
+  run({ run_id: "eaa24f550cb5", method: "pipeline + recheck r1", mean_f1: 0.42, false_alarms: 0.66, workers: 4 }),
 ];
 
 type Comparison = components["schemas"]["Comparison"];

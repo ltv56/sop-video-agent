@@ -25,7 +25,6 @@ export function runLabels(runs: RunSummary[]): Map<string, string> {
   );
 }
 
-export const shortId = (id: string) => id.slice(0, 7);
 export const f2 = (x: number) => x.toFixed(2);
 export function signed(x: number) {
   const r = Math.round(x * 100) / 100;

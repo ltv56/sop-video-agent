@@ -41,20 +41,21 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("lists the runs by name and short id", async () => {
+  it("lists the runs by name and mean F1", async () => {
     serve({ "/api/runs": RUNS });
     show();
-    const list = within(await screen.findByRole("list"));
+    const list = within(await screen.findByRole("list", { name: "Runs" }));
     expect(list.getByText("pipeline · 640 px")).toBeInTheDocument();
     expect(list.getByText("pipeline + recheck r1")).toBeInTheDocument();
-    expect(list.getByText("eaa24f5")).toBeInTheDocument();
+    const r1 = list.getByText("pipeline + recheck r1").closest("li")!;
+    expect(r1).toHaveTextContent(".42");
     expect(screen.getByText("Runs · 4")).toBeInTheDocument();
   });
 
   it("shows a run's numbers in a tooltip on hover", async () => {
     serve({ "/api/runs": RUNS });
     show();
-    fireEvent.pointerMove(within(await screen.findByRole("list")).getByText("pipeline + recheck r1"));
+    fireEvent.pointerMove(within(await screen.findByRole("list", { name: "Runs" })).getByText("pipeline + recheck r1"));
     const tip = screen.getByRole("tooltip");
     expect(tip).toHaveTextContent("eaa24f550cb5");
     expect(tip).toHaveTextContent("false alarms0.66");
@@ -137,5 +138,15 @@ describe("App", () => {
     expect(tip).toHaveTextContent("A · pipeline1.00");
     expect(tip).toHaveTextContent("95% CI−0.42 to −0.09");
     expect(tip).toHaveTextContent("worse: the CI is below 0");
+  });
+
+  it("marks runs A and B in the sidebar", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    const list = within(await screen.findByRole("list", { name: "Runs" }));
+    expect(list.getByText("pipeline + recheck r1").closest("li")).toHaveAccessibleName(/^B /);
+    expect(list.getByText("pipeline").closest("li")).toHaveAccessibleName(/^A /);
+    expect(list.getByText("pipeline · 640 px").closest("li")).not.toHaveAccessibleName(/^[AB] /);
   });
 });

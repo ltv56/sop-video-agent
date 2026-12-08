@@ -26,7 +26,7 @@ export function App() {
           </div>
           {runs.isPending && <p className="state">Loading runs…</p>}
           {runs.isError && <p className="state err">Could not load runs. Is the API running on :8000?</p>}
-          {runs.data && <RunList runs={runs.data} labels={labels} />}
+          {runs.data && <RunList runs={runs.data} labels={labels} pair={pair} />}
         </aside>
         <main className="main">
           <Compare pair={pair} labels={labels} />

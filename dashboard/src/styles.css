@@ -89,7 +89,7 @@
 }
 .run {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 16px 1fr auto;
   gap: 9px;
   align-items: center;
   padding: 7px 10px;
@@ -110,9 +110,23 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.run .rid {
-  font: 11px var(--mono);
-  color: var(--faint);
+.run .mf {
+  font-variant-numeric: tabular-nums;
+  color: var(--mute);
+}
+.run .ab:not(:empty) {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--mute);
+}
+.run.is-b .ab {
+  background: var(--pick);
 }
 .state {
   padding: 8px 14px;
