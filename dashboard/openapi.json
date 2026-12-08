@@ -1,33 +1,6 @@
 {
  "components": {
   "schemas": {
-   "Body_upload_video_videos_post": {
-    "properties": {
-     "file": {
-      "contentMediaType": "application/octet-stream",
-      "title": "File",
-      "type": "string"
-     }
-    },
-    "required": [
-     "file"
-    ],
-    "title": "Body_upload_video_videos_post",
-    "type": "object"
-   },
-   "HTTPValidationError": {
-    "properties": {
-     "detail": {
-      "items": {
-       "$ref": "#/components/schemas/ValidationError"
-      },
-      "title": "Detail",
-      "type": "array"
-     }
-    },
-    "title": "HTTPValidationError",
-    "type": "object"
-   },
    "RuleF1": {
     "properties": {
      "f1": {
@@ -121,51 +94,11 @@
     ],
     "title": "RunSummary",
     "type": "object"
-   },
-   "ValidationError": {
-    "properties": {
-     "ctx": {
-      "title": "Context",
-      "type": "object"
-     },
-     "input": {
-      "title": "Input"
-     },
-     "loc": {
-      "items": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "integer"
-        }
-       ]
-      },
-      "title": "Location",
-      "type": "array"
-     },
-     "msg": {
-      "title": "Message",
-      "type": "string"
-     },
-     "type": {
-      "title": "Error Type",
-      "type": "string"
-     }
-    },
-    "required": [
-     "loc",
-     "msg",
-     "type"
-    ],
-    "title": "ValidationError",
-    "type": "object"
    }
   }
  },
  "info": {
-  "title": "sop-video-agent",
+  "title": "sop-video-agent dashboard API",
   "version": "0.1.0"
  },
  "openapi": "3.1.0",
@@ -190,133 +123,6 @@
      }
     },
     "summary": "List Runs"
-   }
-  },
-  "/health": {
-   "get": {
-    "operationId": "health_health_get",
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Health Health Get",
-         "type": "object"
-        }
-       }
-      },
-      "description": "Successful Response"
-     }
-    },
-    "summary": "Health"
-   }
-  },
-  "/search": {
-   "get": {
-    "operationId": "search_search_get",
-    "parameters": [
-     {
-      "in": "query",
-      "name": "q",
-      "required": true,
-      "schema": {
-       "title": "Q",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "k",
-      "required": false,
-      "schema": {
-       "default": 5,
-       "title": "K",
-       "type": "integer"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "items": {
-          "additionalProperties": {
-           "anyOf": [
-            {
-             "type": "number"
-            },
-            {
-             "type": "string"
-            }
-           ]
-          },
-          "type": "object"
-         },
-         "title": "Response Search Search Get",
-         "type": "array"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Search"
-   }
-  },
-  "/videos": {
-   "post": {
-    "operationId": "upload_video_videos_post",
-    "requestBody": {
-     "content": {
-      "multipart/form-data": {
-       "schema": {
-        "$ref": "#/components/schemas/Body_upload_video_videos_post"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "201": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "additionalProperties": {
-          "type": "string"
-         },
-         "title": "Response Upload Video Videos Post",
-         "type": "object"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Upload Video"
    }
   }
  }
