@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { COMPARE, RUNS } from "./test/fixtures";
+import { COMPARE, RUNS, VERDICTS } from "./test/fixtures";
 import { TooltipLayer } from "./tooltip";
 
 function show() {
@@ -70,7 +70,7 @@ describe("App", () => {
   });
 
   it("compares the runs picked as A and B, and keeps them in the URL", async () => {
-    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
     show();
     fireEvent.change(await screen.findByLabelText("Run A"), { target: { value: "ac4903320342" } });
     fireEvent.change(screen.getByLabelText("Run B"), { target: { value: "eaa24f550cb5" } });
@@ -81,7 +81,7 @@ describe("App", () => {
 
   it("starts from the runs in the URL and swaps them", async () => {
     history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
-    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
     show();
     expect(await screen.findByLabelText("Run A")).toHaveValue("ac4903320342");
     fireEvent.click(screen.getByRole("button", { name: "Swap A and B" }));
@@ -104,7 +104,7 @@ describe("App", () => {
 
   it("lists every metric's A, B and B − A with its CI in a table", async () => {
     history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
-    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Table" }));
     const table = screen.getByRole("table");
@@ -116,7 +116,7 @@ describe("App", () => {
 
   it("plots F1, false alarms and clear changes; the rest stays in the table", async () => {
     history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
-    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
     show();
     const chart = await screen.findByRole("list", { name: "B − A per metric" });
     const names = within(chart)
@@ -130,7 +130,7 @@ describe("App", () => {
 
   it("shows a metric's A, B and CI in a tooltip", async () => {
     history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
-    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
     show();
     const chart = await screen.findByRole("list", { name: "B − A per metric" });
     fireEvent.pointerMove(within(chart).getByText("R1 recall"));
@@ -142,11 +142,82 @@ describe("App", () => {
 
   it("marks runs A and B in the sidebar", async () => {
     history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
-    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
     show();
     const list = within(await screen.findByRole("list", { name: "Runs" }));
     expect(list.getByText("pipeline + recheck r1").closest("li")).toHaveAccessibleName(/^B /);
     expect(list.getByText("pipeline").closest("li")).toHaveAccessibleName(/^A /);
     expect(list.getByText("pipeline · 640 px").closest("li")).not.toHaveAccessibleName(/^[AB] /);
+  });
+
+  it("lists the changed verdicts, broken ones first, and filters them", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    const list = await screen.findByRole("list", { name: "Changed verdicts" });
+    const ids = () =>
+      within(screen.getByRole("list", { name: "Changed verdicts" }))
+        .getAllByRole("listitem")
+        .map((r) => r.querySelector(".cid")?.textContent);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(ids()).toEqual(["0_tr55", "2_tr112", "4_tr9"]);
+    fireEvent.click(screen.getByRole("button", { name: /Fixed/ }));
+    expect(ids()).toEqual(["2_tr112", "4_tr9"]);
+    fireEvent.click(screen.getByRole("button", { name: /Broke/ }));
+    expect(ids()).toEqual(["0_tr55"]);
+    expect(screen.getByRole("button", { name: /Broke/ })).toHaveTextContent("Broke1");
+  });
+
+  it("shows what the truth, A and B said in a verdict's tooltip", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    const list = await screen.findByRole("list", { name: "Changed verdicts" });
+    fireEvent.pointerMove(within(list).getByText("0_tr55"));
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("0_tr55 · R1");
+    expect(tip).toHaveTextContent("truthviolation");
+    expect(tip).toHaveTextContent("A · pipelineflagged");
+    expect(tip).toHaveTextContent("B · pipeline + recheck r1not flagged");
+    expect(tip).toHaveTextContent("B broke it");
+  });
+
+  it("lays the changed verdicts out by class and rule in the Grid view", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    await screen.findByRole("list", { name: "Changed verdicts" });
+    fireEvent.click(screen.getByRole("button", { name: "Grid" }));
+    const grid = screen.getByRole("table", { name: "Changed verdicts by class and rule" });
+    expect(within(grid).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "R1", "R3"]);
+    expect(within(grid).getAllByRole("rowheader").map((h) => h.textContent)).toEqual([
+      "Safe Walkway Violation",
+      "Safe Walkway",
+      "Closed Panel Cover",
+    ]);
+    const row = within(grid).getByRole("row", { name: /Safe Walkway Violation/ });
+    expect(within(row).getByLabelText("0_tr55, broke")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Fixed/ }));
+    expect(within(grid).queryByLabelText("0_tr55, broke")).toBeNull();
+  });
+
+  it("filters the verdicts by the metric row clicked in the chart", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    const chart = await screen.findByRole("list", { name: "B − A per metric" });
+    await screen.findByRole("list", { name: "Changed verdicts" });
+    const ids = () =>
+      within(screen.getByRole("list", { name: "Changed verdicts" }))
+        .getAllByRole("listitem")
+        .map((r) => r.querySelector(".cid")?.textContent);
+    const recall = within(chart).getByRole("button", { name: /R1 recall/ });
+    fireEvent.click(recall);
+    expect(recall).toHaveAttribute("aria-pressed", "true");
+    expect(ids()).toEqual(["0_tr55", "2_tr112"]);
+    fireEvent.click(within(chart).getByRole("button", { name: /false-alarm rate/ }));
+    expect(ids()).toEqual(["2_tr112", "4_tr9"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all rules" }));
+    expect(ids()).toEqual(["0_tr55", "2_tr112", "4_tr9"]);
   });
 });

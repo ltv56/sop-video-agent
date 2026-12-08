@@ -40,3 +40,17 @@ export function useCompare(a: string, b: string) {
     },
   });
 }
+
+export type Verdict = components["schemas"]["Verdict"];
+
+export function useVerdicts(a: string, b: string) {
+  return useQuery({
+    queryKey: ["verdicts", a, b],
+    enabled: Boolean(a && b && a !== b),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/verdicts", { params: { query: { a, b } } });
+      if (error || !data) throw new Error(detail(error));
+      return data;
+    },
+  });
+}

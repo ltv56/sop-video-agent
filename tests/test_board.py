@@ -103,3 +103,37 @@ def test_compare_says_which_run_is_unknown(board: tuple[TestClient, list[str]]) 
     res = client.get("/api/compare", params={"a": flag_all, "b": "nope"})
     assert res.status_code == 404
     assert "nope" in res.json()["detail"]
+
+
+def test_verdicts_lists_the_clip_rules_where_a_and_b_disagree_broken_first(
+    board: tuple[TestClient, list[str]],
+) -> None:
+    client, (flag_all, flag_none) = board
+    res = client.get("/api/verdicts", params={"a": flag_all, "b": flag_none})
+    assert res.status_code == 200
+    assert res.json() == [
+        {
+            "clip_id": "u",
+            "label": "Carrying Overload with Forklift",
+            "rule": "R4",
+            "truth": True,
+            "a": True,
+            "b": False,
+            "status": "broke",
+        },
+        {
+            "clip_id": "s",
+            "label": "Safe Carrying",
+            "rule": "R4",
+            "truth": False,
+            "a": True,
+            "b": False,
+            "status": "fixed",
+        },
+    ]
+
+
+def test_verdicts_is_empty_for_a_run_against_itself(board: tuple[TestClient, list[str]]) -> None:
+    client, (flag_all, _) = board
+    res = client.get("/api/verdicts", params={"a": flag_all, "b": flag_all})
+    assert res.json() == []

@@ -62,3 +62,11 @@ export const COMPARE: Comparison = {
     metric("false-alarm rate", 0.92, 0.66, -0.35, -0.18, "better"),
   ],
 };
+
+type Verdict = components["schemas"]["Verdict"];
+
+export const VERDICTS: Verdict[] = [
+  { clip_id: "0_tr55", label: "Safe Walkway Violation", rule: "R1", truth: true, a: true, b: false, status: "broke" },
+  { clip_id: "2_tr112", label: "Safe Walkway", rule: "R1", truth: false, a: true, b: false, status: "fixed" },
+  { clip_id: "4_tr9", label: "Closed Panel Cover", rule: "R3", truth: false, a: true, b: false, status: "fixed" },
+];
