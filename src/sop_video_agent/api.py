@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile
 
+from sop_video_agent.board import board, router
 from sop_video_agent.embed import Embedder, OpenClipEmbedder, embed_clip
 from sop_video_agent.index import ClipIndex
 from sop_video_agent.ingest import sample_frames
@@ -28,6 +29,8 @@ class State:
 
 state = State()
 app = FastAPI(title="sop-video-agent")
+app.include_router(router)
+__all__ = ["app", "board", "state"]
 
 
 @app.get("/health")
