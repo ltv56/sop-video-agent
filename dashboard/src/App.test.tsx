@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { RUNS } from "./test/fixtures";
+import { COMPARE, RUNS } from "./test/fixtures";
 import { TooltipLayer } from "./tooltip";
 
 function show() {
@@ -16,29 +16,45 @@ function show() {
   );
 }
 
-function serve(body: unknown, status = 200) {
+type Reply = unknown | { status: number; body: unknown };
+
+/** Stubs fetch: answers by path, so /api/runs and /api/compare can differ. */
+function serve(routes: Record<string, Reply>) {
+  const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })),
+    vi.fn(async (req: Request) => {
+      const url = new URL(req.url);
+      calls.push(url.pathname + url.search);
+      const r = routes[url.pathname];
+      const { status, body } =
+        r && typeof r === "object" && "status" in r ? (r as { status: number; body: unknown }) : { status: 200, body: r };
+      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    }),
   );
+  return calls;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
+});
 
 describe("App", () => {
   it("lists the runs by name and short id", async () => {
-    serve(RUNS);
+    serve({ "/api/runs": RUNS });
     show();
-    expect(await screen.findByText("pipeline · 640 px")).toBeInTheDocument();
-    expect(screen.getByText("pipeline + recheck r1")).toBeInTheDocument();
-    expect(screen.getByText("eaa24f5")).toBeInTheDocument();
+    const list = within(await screen.findByRole("list"));
+    expect(list.getByText("pipeline · 640 px")).toBeInTheDocument();
+    expect(list.getByText("pipeline + recheck r1")).toBeInTheDocument();
+    expect(list.getByText("eaa24f5")).toBeInTheDocument();
     expect(screen.getByText("Runs · 4")).toBeInTheDocument();
   });
 
   it("shows a run's numbers in a tooltip on hover", async () => {
-    serve(RUNS);
+    serve({ "/api/runs": RUNS });
     show();
-    fireEvent.pointerMove(await screen.findByText("pipeline + recheck r1"));
+    fireEvent.pointerMove(within(await screen.findByRole("list")).getByText("pipeline + recheck r1"));
     const tip = screen.getByRole("tooltip");
     expect(tip).toHaveTextContent("eaa24f550cb5");
     expect(tip).toHaveTextContent("false alarms0.66");
@@ -47,8 +63,41 @@ describe("App", () => {
   });
 
   it("says so when the API cannot be reached", async () => {
-    serve({ detail: "boom" }, 500);
+    serve({ "/api/runs": { status: 500, body: { detail: "boom" } } });
     show();
     expect(await screen.findByText(/Could not load runs/)).toBeInTheDocument();
+  });
+
+  it("compares the runs picked as A and B, and keeps them in the URL", async () => {
+    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    fireEvent.change(await screen.findByLabelText("Run A"), { target: { value: "ac4903320342" } });
+    fireEvent.change(screen.getByLabelText("Run B"), { target: { value: "eaa24f550cb5" } });
+    expect(await screen.findByText(/resampling 134 recordings/)).toBeInTheDocument();
+    expect(calls).toContain("/api/compare?a=ac4903320342&b=eaa24f550cb5");
+    expect(location.search).toBe("?a=ac4903320342&b=eaa24f550cb5");
+  });
+
+  it("starts from the runs in the URL and swaps them", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    expect(await screen.findByLabelText("Run A")).toHaveValue("ac4903320342");
+    fireEvent.click(screen.getByRole("button", { name: "Swap A and B" }));
+    expect(screen.getByLabelText("Run A")).toHaveValue("eaa24f550cb5");
+    expect(location.search).toBe("?a=eaa24f550cb5&b=ac4903320342");
+    await screen.findByText(/resampling/);
+    expect(calls).toContain("/api/compare?a=eaa24f550cb5&b=ac4903320342");
+  });
+
+  it("explains why runs cannot be compared", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({
+      "/api/runs": RUNS,
+      "/api/compare": { status: 409, body: { detail: "paired comparison needs two runs over the same clips" } },
+    });
+    show();
+    const main = await screen.findByRole("main");
+    expect(await within(main).findByText(/needs two runs over the same clips/)).toBeInTheDocument();
   });
 });

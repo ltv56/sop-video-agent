@@ -204,3 +204,68 @@
     transition: none;
   }
 }
+
+.pickers {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pick .ab {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--mute);
+}
+.pick.b .ab {
+  background: var(--pick);
+}
+.pick select,
+.swap {
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  height: 28px;
+}
+.pick select {
+  max-width: 220px;
+  padding: 0 6px;
+}
+.swap {
+  width: 28px;
+  cursor: pointer;
+}
+.pick select:focus-visible,
+.swap:focus-visible {
+  outline: 2px solid var(--pick);
+  outline-offset: 1px;
+}
+
+.cmp {
+  display: grid;
+  gap: 6px;
+}
+.cmp .hd {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.cmp .hd b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.mut {
+  color: var(--mute);
+}

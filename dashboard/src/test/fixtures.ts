@@ -1,4 +1,5 @@
 import type { RunSummary } from "../api/client";
+import type { components } from "../api/schema";
 
 export function run(over: Partial<RunSummary> = {}): RunSummary {
   return {
@@ -28,3 +29,36 @@ export const RUNS = [
   run({ run_id: "aa5fa8451224", prompt_version: "v3" }),
   run({ run_id: "eaa24f550cb5", method: "pipeline + recheck r1", false_alarms: 0.66, workers: 4 }),
 ];
+
+type Comparison = components["schemas"]["Comparison"];
+type MetricDiff = components["schemas"]["MetricDiff"];
+
+const metric = (name: string, a: number, b: number, lo: number, hi: number, change: MetricDiff["change"]) => ({
+  name,
+  a,
+  b,
+  diff: b - a,
+  lo,
+  hi,
+  change,
+  higher_is_better: name !== "false-alarm rate",
+});
+
+export const COMPARE: Comparison = {
+  a: "ac4903320342",
+  b: "eaa24f550cb5",
+  units: 158,
+  unit: "videos",
+  resampled: "recordings",
+  resampled_units: 134,
+  boot_n: 1000,
+  seed: 0,
+  changed: ["recheck none → r1", "workers 1 → 4"],
+  metrics: [
+    metric("R1 precision", 0.21, 0.26, -0.01, 0.11, "no clear difference"),
+    metric("R1 recall", 1, 0.76, -0.42, -0.09, "worse"),
+    metric("R1 F1", 0.35, 0.39, -0.04, 0.12, "no clear difference"),
+    metric("R2 F1", 0.19, 0.26, 0.01, 0.12, "better"),
+    metric("false-alarm rate", 0.92, 0.66, -0.35, -0.18, "better"),
+  ],
+};
