@@ -78,7 +78,13 @@ def verify_saved_run(
         raise SystemExit(f"a cassette is a .jsonl file, not {cassette}")
     saved = load_run(run_file)
     cfg = saved.config
-    client = OpenAICompatClient("http://replay.invalid/v1", cfg.model, max_side=cfg.max_side)
+    client = OpenAICompatClient(
+        "http://replay.invalid/v1",
+        cfg.model,
+        max_tokens=cfg.max_tokens,
+        temperature=cfg.temperature,
+        max_side=cfg.max_side,
+    )
     try:
         store = open_cache(cache)
     except ValueError as err:
@@ -227,6 +233,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     run.add_argument("--fps", type=float, default=1.0)
     run.add_argument("--max-side", type=int, default=640)
+    run.add_argument("--max-tokens", type=int, default=512)
+    run.add_argument("--temperature", type=float, default=0.0)
     run.add_argument("--workers", type=int, default=1)
     run.add_argument("--ask", choices=["per-rule", "all"], default="per-rule")
     run.add_argument("--prompt", default="v1", choices=["v1", "v2", "v3"])
@@ -338,6 +346,8 @@ def main(argv: list[str] | None = None) -> None:
             args.base_url,
             args.model,
             api_key=os.environ.get(args.api_key_env, ""),
+            max_tokens=args.max_tokens,
+            temperature=args.temperature,
             max_side=args.max_side,
         )
         rules = load_rules(args.rules)
@@ -359,6 +369,8 @@ def main(argv: list[str] | None = None) -> None:
             recheck=args.recheck,
             zones=args.zones,
             cameras=cameras.digest if cameras else "",
+            max_tokens=args.max_tokens,
+            temperature=args.temperature,
         )
         path = args.out / f"{resolve_config(config, rules, labels).digest()}.json"
         if path.exists() and not args.overwrite:

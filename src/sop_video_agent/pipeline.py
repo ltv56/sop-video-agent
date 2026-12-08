@@ -61,6 +61,8 @@ class RunConfig:
     recheck: str = "none"
     zones: str = "none"
     cameras: str = ""
+    max_tokens: int = 512
+    temperature: float = 0.0
 
     def digest(self) -> str:
         data = asdict(self)
@@ -78,6 +80,8 @@ ADDED_LATER: dict[str, object] = {
     "recheck": "none",
     "zones": "none",
     "cameras": "",
+    "max_tokens": 512,
+    "temperature": 0.0,
 }
 
 
