@@ -26,7 +26,7 @@ describe("App", () => {
   it("lists the runs by name and short id", async () => {
     serve(RUNS);
     show();
-    expect(await screen.findAllByText("pipeline")).toHaveLength(3);
+    expect(await screen.findByText("pipeline · 640 px")).toBeInTheDocument();
     expect(screen.getByText("pipeline + recheck r1")).toBeInTheDocument();
     expect(screen.getByText("eaa24f5")).toBeInTheDocument();
     expect(screen.getByText("Runs · 4")).toBeInTheDocument();

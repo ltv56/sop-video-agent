@@ -1,8 +1,11 @@
+import { useMemo } from "react";
 import { useRuns } from "./api/client";
 import { RunList } from "./RunList";
+import { runLabels } from "./runs";
 
 export function App() {
   const runs = useRuns();
+  const labels = useMemo(() => runLabels(runs.data ?? []), [runs.data]);
   return (
     <div className="app">
       <header className="bar">
@@ -18,7 +21,7 @@ export function App() {
           </div>
           {runs.isPending && <p className="state">Loading runs…</p>}
           {runs.isError && <p className="state err">Could not load runs. Is the API running on :8000?</p>}
-          {runs.data && <RunList runs={runs.data} />}
+          {runs.data && <RunList runs={runs.data} labels={labels} />}
         </aside>
         <main className="main">
           <div className="empty">
