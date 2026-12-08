@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -247,3 +248,22 @@ def test_zones_is_empty_when_no_zones_run_has_the_clip(board: tuple[TestClient, 
     res = client.get("/api/zones", params={"clip": "u"})
     assert res.status_code == 200
     assert res.json() == {"run_id": "", "camera": "", "zones": {}, "people": []}
+
+
+def test_dashboard_is_served_from_the_built_folder(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<title>sva</title>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("1", encoding="utf-8")
+    app = FastAPI()
+    api.serve_dashboard(app, dist)
+    client = TestClient(app)
+    assert "<title>sva</title>" in client.get("/").text
+    assert client.get("/assets/app.js").text == "1"
+    assert client.get("/nowhere").status_code == 404
+
+
+def test_dashboard_is_skipped_when_not_built(tmp_path: Path) -> None:
+    app = FastAPI()
+    api.serve_dashboard(app, tmp_path / "missing")
+    assert TestClient(app).get("/").status_code == 404
