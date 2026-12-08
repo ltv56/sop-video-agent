@@ -546,6 +546,61 @@
     "summary": "Compare Runs"
    }
   },
+  "/api/frame": {
+   "get": {
+    "description": "One frame of a clip, read from the local dataset (it is not in the repo).",
+    "operationId": "get_frame_api_frame_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "clip",
+      "required": true,
+      "schema": {
+       "title": "Clip",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "t",
+      "required": true,
+      "schema": {
+       "title": "T",
+       "type": "number"
+      }
+     },
+     {
+      "in": "query",
+      "name": "w",
+      "required": false,
+      "schema": {
+       "default": 640,
+       "title": "W",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "image/jpeg": {}
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Frame"
+   }
+  },
   "/api/runs": {
    "get": {
     "operationId": "list_runs_api_runs_get",

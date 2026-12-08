@@ -1,12 +1,16 @@
 """Read-only API behind the dashboard: the runs listed in results/benchmark.yaml."""
 
+import io
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
+from PIL import Image
 from pydantic import BaseModel
 
 from sop_video_agent.eval import false_alarm_rate, rule_metrics
+from sop_video_agent.ingest import sample_frames
 from sop_video_agent.pipeline import ClipRun, RunResult, load_run
 from sop_video_agent.report import changed_settings, compare_metrics, score, summarize_usage
 from sop_video_agent.results import SPLIT_ROLE, load_benchmark, method
@@ -98,11 +102,12 @@ BOOT_N = 1000
 class Board:
     """Runs and labels, read once from a results folder."""
 
-    def __init__(self, results: Path) -> None:
-        self.configure(results)
+    def __init__(self, results: Path, data: Path) -> None:
+        self.configure(results, data)
 
-    def configure(self, results: Path) -> None:
+    def configure(self, results: Path, data: Path) -> None:
         self.results = results
+        self.data = data
         self._runs: dict[str, RunResult] | None = None
         self._truth: TruthTable | None = None
         self._compared: dict[tuple[str, str], Comparison] = {}
@@ -250,7 +255,25 @@ def clip_detail(a: RunResult, b: RunResult, clip_id: str, truth: TruthTable | No
     )
 
 
-board = Board(Path("results"))
+MAX_WIDTH = 1920
+
+
+# clips have one keyframe, so each frame decodes from the start (~0.5-1 s); keep the answers
+@lru_cache(maxsize=512)
+def frame_jpeg(video: Path, t: float, width: int) -> bytes:
+    frames = sample_frames(video, fps=1.0, start_s=max(0.0, t), end_s=max(0.0, t) + 1.0)
+    if not frames:
+        raise HTTPException(404, f"no frame at {t} s")
+    image = frames[0].image
+    img = Image.fromarray(image)
+    width = max(16, min(width, MAX_WIDTH, img.width))
+    img = img.resize((width, round(width * img.height / img.width)), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=80)
+    return buf.getvalue()
+
+
+board = Board(Path("results"), Path("data/behaviours"))
 router = APIRouter(prefix="/api")
 
 
@@ -268,6 +291,27 @@ def compare_runs(a: str, b: str) -> Comparison:
 @router.get("/verdicts")
 def list_verdicts(a: str, b: str) -> list[Verdict]:
     return changed_verdicts(board.run(a), board.run(b), board.truth())
+
+
+@router.get("/frame", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
+def get_frame(clip: str, t: float, w: int = 640) -> Response:
+    """One frame of a clip, read from the local dataset (it is not in the repo)."""
+    path = next(
+        (
+            c.label.path
+            for run in board.runs().values()
+            for c in run.clips
+            if c.label.clip_id == clip
+        ),
+        None,
+    )
+    if path is None:
+        raise HTTPException(404, f"no published run has clip {clip}")
+    video = board.data / path
+    if not video.exists():
+        raise HTTPException(404, f"frames need the local dataset; {video} is missing")
+    jpeg = frame_jpeg(video, t, w)
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
 @router.get("/clip")

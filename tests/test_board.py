@@ -1,3 +1,4 @@
+import io
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -5,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from sop_video_agent import api
 from sop_video_agent.behaviours import ClipLabel
@@ -45,7 +47,7 @@ def make_results(video: Path, folder: Path) -> list[str]:
 @pytest.fixture
 def board(sample_video: Path, tmp_path: Path) -> Iterator[tuple[TestClient, list[str]]]:
     ids = make_results(sample_video, tmp_path)
-    api.board.configure(tmp_path)
+    api.board.configure(tmp_path, data=sample_video.parent)
     yield TestClient(api.app), ids
 
 
@@ -70,7 +72,7 @@ def test_runs_lists_the_benchmark_runs_with_their_scores(
 
 
 def test_runs_is_empty_without_a_benchmark(tmp_path: Path) -> None:
-    api.board.configure(tmp_path)
+    api.board.configure(tmp_path, data=tmp_path)
     res = TestClient(api.app).get("/api/runs")
     assert res.status_code == 200
     assert res.json() == []
@@ -161,3 +163,23 @@ def test_clip_says_which_clip_is_unknown(board: tuple[TestClient, list[str]]) ->
     res = client.get("/api/clip", params={"a": flag_all, "b": flag_none, "clip": "zz"})
     assert res.status_code == 404
     assert "zz" in res.json()["detail"]
+
+
+def test_frame_gives_a_jpeg_of_the_clip_at_a_time_and_width(
+    board: tuple[TestClient, list[str]],
+) -> None:
+    client, _ = board
+    res = client.get("/api/frame", params={"clip": "u", "t": 0.5, "w": 32})
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(res.content)).size == (32, 24)
+
+
+def test_frame_says_the_dataset_is_missing(
+    board: tuple[TestClient, list[str]], tmp_path: Path
+) -> None:
+    client, _ = board
+    api.board.data = tmp_path / "nowhere"
+    res = client.get("/api/frame", params={"clip": "u", "t": 0})
+    assert res.status_code == 404
+    assert "dataset" in res.json()["detail"]
