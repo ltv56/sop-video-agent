@@ -151,9 +151,10 @@ class Board:
                 self._runs = {}
                 return self._runs
             bench = load_benchmark(path)
-            self._runs = {rid: load_run(self.results / f"{rid}.json") for rid in bench.runs}
-            if bench.labels:
-                self._truth = load_truth(self.results / bench.labels)
+            runs = {rid: load_run(self.results / f"{rid}.json") for rid in bench.runs}
+            # set both only once everything loaded, so one failure cannot leave runs without labels
+            self._truth = load_truth(self.results / bench.labels) if bench.labels else None
+            self._runs = runs
         return self._runs
 
     def truth(self) -> TruthTable | None:

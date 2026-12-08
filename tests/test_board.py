@@ -267,3 +267,15 @@ def test_dashboard_is_skipped_when_not_built(tmp_path: Path) -> None:
     app = FastAPI()
     api.serve_dashboard(app, tmp_path / "missing")
     assert TestClient(app).get("/").status_code == 404
+
+
+def test_a_missing_labels_file_fails_every_request_instead_of_scoring_without_labels(
+    board: tuple[TestClient, list[str]], tmp_path: Path
+) -> None:
+    _, ids = board
+    listing = f'runs: ["{ids[0]}", "{ids[1]}"]\nlabels: "../nowhere/labels.jsonl"\n'
+    (tmp_path / "benchmark.yaml").write_text(listing, encoding="utf-8")
+    api.board.configure(tmp_path, data=tmp_path)
+    broken = TestClient(api.app, raise_server_exceptions=False)
+    assert broken.get("/api/runs").status_code == 500
+    assert broken.get("/api/runs").status_code == 500
