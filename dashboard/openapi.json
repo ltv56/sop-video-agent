@@ -264,6 +264,53 @@
     ],
     "title": "ValidationError",
     "type": "object"
+   },
+   "Verdict": {
+    "properties": {
+     "a": {
+      "title": "A",
+      "type": "boolean"
+     },
+     "b": {
+      "title": "B",
+      "type": "boolean"
+     },
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "fixed",
+       "broke"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "truth": {
+      "title": "Truth",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "clip_id",
+     "label",
+     "rule",
+     "truth",
+     "a",
+     "b",
+     "status"
+    ],
+    "title": "Verdict",
+    "type": "object"
    }
   }
  },
@@ -341,6 +388,58 @@
      }
     },
     "summary": "List Runs"
+   }
+  },
+  "/api/verdicts": {
+   "get": {
+    "operationId": "list_verdicts_api_verdicts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "a",
+      "required": true,
+      "schema": {
+       "title": "A",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "b",
+      "required": true,
+      "schema": {
+       "title": "B",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Verdict"
+         },
+         "title": "Response List Verdicts Api Verdicts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Verdicts"
    }
   }
  }

@@ -58,6 +58,16 @@ class Comparison(BaseModel):
     metrics: list[MetricDiff]
 
 
+class Verdict(BaseModel):
+    clip_id: str
+    label: str
+    rule: str
+    truth: bool
+    a: bool
+    b: bool
+    status: Literal["fixed", "broke"]
+
+
 BOOT_N = 1000
 
 
@@ -156,6 +166,29 @@ def compare(a: RunResult, b: RunResult, truth: TruthTable | None) -> Comparison:
     )
 
 
+def changed_verdicts(a: RunResult, b: RunResult, truth: TruthTable | None) -> list[Verdict]:
+    """Clip-rule pairs that one run gets right and the other wrong, broken ones first."""
+    label = {c.label.clip_id: c.label.label for c in a.clips}
+    pb = {(p.clip_id, p.rule_id): p for p in score(b, truth).predictions}
+    out = []
+    for p in score(a, truth).predictions:
+        q = pb.get((p.clip_id, p.rule_id))
+        if q is None or (p.flagged == p.truth) == (q.flagged == q.truth):
+            continue
+        out.append(
+            Verdict(
+                clip_id=p.clip_id,
+                label=label.get(p.clip_id, ""),
+                rule=p.rule_id,
+                truth=p.truth,
+                a=p.flagged,
+                b=q.flagged,
+                status="fixed" if q.flagged == q.truth else "broke",
+            )
+        )
+    return sorted(out, key=lambda v: (v.status != "broke", v.rule, v.clip_id))
+
+
 board = Board(Path("results"))
 router = APIRouter(prefix="/api")
 
@@ -169,3 +202,8 @@ def list_runs() -> list[RunSummary]:
 @router.get("/compare")
 def compare_runs(a: str, b: str) -> Comparison:
     return board.compare(a, b)
+
+
+@router.get("/verdicts")
+def list_verdicts(a: str, b: str) -> list[Verdict]:
+    return changed_verdicts(board.run(a), board.run(b), board.truth())
