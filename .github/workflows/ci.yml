@@ -18,3 +18,25 @@ jobs:
       - run: make check
       - name: Published results match the run files
         run: make eval && git diff --exit-code
+      - name: Dashboard's OpenAPI schema matches the API
+        run: python scripts/openapi.py dashboard/openapi.json && git diff --exit-code
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - name: Generated types match the OpenAPI schema
+        run: npm run gen:api && git diff --exit-code
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
