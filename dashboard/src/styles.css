@@ -95,9 +95,14 @@
   padding: 7px 10px;
   border-radius: 7px;
   min-height: 34px;
+  outline: none;
 }
-.run:hover {
+.run:hover,
+.run:focus-visible {
   background: #efeee9;
+}
+.run:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--pick);
 }
 .run .nm {
   font-weight: 500;
@@ -137,3 +142,65 @@
   font-weight: 600;
 }
 
+.tip {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 9px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px #0000003d;
+  width: max-content;
+  max-width: 260px;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.tip.on {
+  opacity: 1;
+  transform: none;
+}
+.tip img {
+  display: block;
+  width: 200px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 5px;
+  margin-bottom: 7px;
+}
+.tip b {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.tip .l {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tip .l span:first-child {
+  color: #ffffff99;
+}
+.tip .l span:last-child {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tip .nt {
+  color: #ffffffb3;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    transition: none;
+  }
+}

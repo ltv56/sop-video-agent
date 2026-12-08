@@ -26,6 +26,7 @@ export function App() {
         <main className="main">
           <div className="empty">
             <b>Pick two runs to compare</b>
+            <span>Hover a run to see its scores.</span>
           </div>
         </main>
       </div>
