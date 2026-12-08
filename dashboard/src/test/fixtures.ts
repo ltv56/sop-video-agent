@@ -95,3 +95,18 @@ export function clipDetail(clip_id: string): ClipDetail {
     ],
   };
 }
+
+type Zones = components["schemas"]["Zones"];
+
+export const ZONES: Zones = {
+  run_id: "5885b7789291",
+  camera: "aisle-wide",
+  zones: { R1: [[0.6, 1], [0.7, 0.3], [0.9, 1]] },
+  people: [
+    { rule: "R1", t: 0, x: 0.78, y: 0.38, score: 0.99, inside: true },
+    { rule: "R1", t: 0, x: 0.64, y: 0.99, score: 0.95, inside: true },
+    { rule: "R1", t: 1, x: 0.8, y: 0.37, score: 0.74, inside: false },
+    { rule: "R1", t: 2, x: 0.77, y: 0.37, score: 0.99, inside: true },
+  ],
+};
+export const NO_ZONES: Zones = { run_id: "", camera: "", zones: {}, people: [] };

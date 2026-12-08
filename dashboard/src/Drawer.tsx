@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { frameUrl, useClip, type ClipDetail } from "./api/client";
-import type { Pair } from "./pair";
+import { frameUrl, useClip, useZones, type ClipDetail } from "./api/client";
+import { useParam, type Pair } from "./pair";
 import { useTip } from "./tooltip";
+import { ZoneView } from "./ZoneView";
 
 type Props = {
   pair: Pair;
@@ -36,6 +37,10 @@ export function Drawer({ pair, clip, order, labelA, labelB, onClip }: Props) {
   }, [next, prev, onClip]);
 
   const d = detail.data;
+  const zones = useZones(clip).data;
+  const hasZones = Boolean(zones && zones.people.length);
+  const [tab, setTab] = useParam("tab");
+  const shown = tab === "2d" && hasZones ? "2d" : "overview";
   return (
     <section className="drawer" aria-label={`Clip ${clip}`}>
       <div className="dh">
@@ -54,11 +59,18 @@ export function Drawer({ pair, clip, order, labelA, labelB, onClip }: Props) {
           ✕
         </button>
       </div>
+      <Tabs tab={shown} onTab={(t) => setTab(t === "overview" ? "" : t)} hasZones={hasZones} />
       {detail.isError && <p className="state err">Could not load the clip: {detail.error.message}</p>}
       {d && (
         <div className="db">
-          <Film clip={d} />
-          <Answers clip={d} labelA={labelA} labelB={labelB} />
+          {shown === "2d" && zones ? (
+            <ZoneView key={clip} clip={clip} duration={d.duration_s} zones={zones} />
+          ) : (
+            <>
+              <Film clip={d} />
+              <Answers clip={d} labelA={labelA} labelB={labelB} />
+            </>
+          )}
         </div>
       )}
     </section>
@@ -132,5 +144,32 @@ function Said({ who, right, v }: { who: string; right: boolean; v: boolean }) {
     <span className={`sd ${right ? "ok" : "bad"}`}>
       {who} {right ? "✓" : "✕"} <span className="mut">{said(v)}</span>
     </span>
+  );
+}
+
+type TabsProps = { tab: "overview" | "2d"; onTab: (t: "overview" | "2d") => void; hasZones: boolean };
+
+function Tabs({ tab, onTab, hasZones }: TabsProps) {
+  const tip = useTip();
+  const tabs = [
+    ["overview", "Overview", true],
+    ["2d", "2D zone", hasZones],
+  ] as const;
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map(([id, name, on]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={tab === id}
+          aria-disabled={!on}
+          onClick={() => on && onTab(id)}
+          {...(on ? {} : tip({ title: name, note: "No zones run has this clip, so there are no feet to draw." }))}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
   );
 }

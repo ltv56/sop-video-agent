@@ -843,3 +843,69 @@ button.fr {
   background: var(--soft);
   display: block;
 }
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding-bottom: 10px;
+}
+.tabs button {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 500;
+}
+.tabs button[aria-disabled="true"] {
+  color: #0004;
+  cursor: default;
+}
+.tabs button:focus-visible {
+  outline: 2px solid var(--pick);
+}
+.zv {
+  display: grid;
+  gap: 8px;
+}
+.zf {
+  width: 100%;
+  border-radius: 6px;
+  background: var(--soft);
+  display: block;
+}
+.zone {
+  fill: #2f4bd822;
+  stroke: var(--pick);
+  stroke-width: 0.35;
+  stroke-dasharray: 1.2 0.8;
+}
+.foot {
+  stroke: #fff;
+  stroke-width: 0.35;
+  outline: none;
+}
+.foot.in {
+  fill: var(--bad);
+}
+.foot.out {
+  fill: #a3a3a8;
+}
+.foot:focus-visible {
+  stroke: var(--ink);
+}
+.tm {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.tm input {
+  width: 100%;
+}

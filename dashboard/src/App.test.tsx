@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { clipDetail, COMPARE, RUNS, VERDICTS } from "./test/fixtures";
+import { clipDetail, COMPARE, NO_ZONES, RUNS, VERDICTS, ZONES } from "./test/fixtures";
 import { TooltipLayer } from "./tooltip";
 
 function show() {
@@ -242,6 +242,7 @@ describe("App", () => {
       "/api/compare": COMPARE,
       "/api/verdicts": VERDICTS,
       "/api/clip": (url: URL) => clipDetail(url.searchParams.get("clip")!),
+      "/api/zones": (url: URL) => (url.searchParams.get("clip") === "0_tr55" ? ZONES : NO_ZONES),
     };
     const open = async () => {
       history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
@@ -285,6 +286,32 @@ describe("App", () => {
       expect(screen.queryByRole("region", { name: /^Clip/ })).toBeNull();
       expect(location.search).not.toContain("clip=");
       expect(screen.getByRole("list", { name: "Runs" })).toBeInTheDocument();
+    });
+
+    it("shows the zone and the feet over the frame in the 2D tab, at the chosen time", async () => {
+      const drawer = await open();
+      fireEvent.click(await within(drawer).findByRole("tab", { name: "2D zone" }));
+      const view = await within(drawer).findByRole("img", { name: "Frame with the R1 zone and people's feet" });
+      expect(view.querySelector("polygon")).toBeInTheDocument();
+      const feet = () => [...view.querySelectorAll("circle")].map((c) => c.getAttribute("class"));
+      expect(feet()).toEqual(["foot in", "foot in"]);
+      const slider = within(drawer).getByRole("slider", { name: "Time" });
+      expect(slider).toHaveAttribute("step", "0.5");
+      fireEvent.change(slider, { target: { value: "1" } });
+      expect(feet()).toEqual(["foot out"]);
+      expect(drawer.querySelector("image")).toHaveAttribute("href", "/api/frame?clip=0_tr55&t=1&w=960");
+    });
+
+    it("explains why a clip has no 2D tab", async () => {
+      const drawer = await open();
+      fireEvent.click(within(screen.getByRole("list", { name: "Changed verdicts" })).getByText("2_tr112"));
+      const tab = await within(await screen.findByRole("region", { name: "Clip 2_tr112" })).findByRole("tab", {
+        name: "2D zone",
+      });
+      expect(tab).toHaveAttribute("aria-disabled", "true");
+      fireEvent.pointerMove(tab);
+      expect(screen.getByRole("tooltip")).toHaveTextContent("No zones run has this clip");
+      expect(drawer).toBeInTheDocument();
     });
 
     it("opens a clip from the keyboard", async () => {

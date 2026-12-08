@@ -71,3 +71,17 @@ export function useClip(a: string, b: string, clip: string) {
 
 export const frameUrl = (clip: string, t: number, w: number) =>
   `/api/frame?${new URLSearchParams({ clip, t: String(t), w: String(w) })}`;
+
+export type Zones = components["schemas"]["Zones"];
+
+export function useZones(clip: string) {
+  return useQuery({
+    queryKey: ["zones", clip],
+    enabled: Boolean(clip),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/zones", { params: { query: { clip } } });
+      if (error || !data) throw new Error(detail(error));
+      return data;
+    },
+  });
+}
