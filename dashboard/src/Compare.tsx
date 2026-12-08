@@ -12,15 +12,24 @@ export function Compare({ pair, labels }: Props) {
   if (pair.a === pair.b) return <Empty title="Pick two different runs" note="A and B are the same run." />;
   const labelA = labels.get(pair.a) ?? pair.a;
   const labelB = labels.get(pair.b) ?? pair.b;
+  return <Panels pair={pair} labelA={labelA} labelB={labelB} />;
+}
+
+type PanelProps = { pair: Pair; labelA: string; labelB: string };
+
+function Panels(props: PanelProps) {
+  const [scope, setScope] = useState("");
   return (
     <>
-      <Metrics pair={pair} labelA={labelA} labelB={labelB} />
-      <Verdicts pair={pair} labelA={labelA} labelB={labelB} />
+      <Metrics {...props} scope={scope} onScope={setScope} />
+      <Verdicts {...props} scope={scope} onScope={setScope} />
     </>
   );
 }
 
-function Metrics({ pair, labelA, labelB }: { pair: Pair; labelA: string; labelB: string }) {
+type Scoped = { scope: string; onScope: (scope: string) => void };
+
+function Metrics({ pair, labelA, labelB, scope, onScope }: PanelProps & Scoped) {
   const cmp = useCompare(pair.a, pair.b);
   const [view, setView] = useState<"chart" | "table">("chart");
   if (cmp.isError) return <Empty title="Cannot compare these runs" note={cmp.error.message} />;
@@ -58,7 +67,7 @@ function Metrics({ pair, labelA, labelB }: { pair: Pair; labelA: string; labelB:
       </div>
       <p className="mut">Changed: {c.changed.length ? c.changed.join("; ") : "nothing recorded"}</p>
       {view === "chart" ? (
-        <Forest metrics={c.metrics} labelA={labelA} labelB={labelB} />
+        <Forest metrics={c.metrics} labelA={labelA} labelB={labelB} scope={scope} onScope={onScope} />
       ) : (
         <MetricTable metrics={c.metrics} labelA={labelA} labelB={labelB} />
       )}

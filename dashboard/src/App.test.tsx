@@ -200,4 +200,24 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: /Fixed/ }));
     expect(within(grid).queryByLabelText("0_tr55, broke")).toBeNull();
   });
+
+  it("filters the verdicts by the metric row clicked in the chart", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    const chart = await screen.findByRole("list", { name: "B − A per metric" });
+    await screen.findByRole("list", { name: "Changed verdicts" });
+    const ids = () =>
+      within(screen.getByRole("list", { name: "Changed verdicts" }))
+        .getAllByRole("listitem")
+        .map((r) => r.querySelector(".cid")?.textContent);
+    const recall = within(chart).getByRole("button", { name: /R1 recall/ });
+    fireEvent.click(recall);
+    expect(recall).toHaveAttribute("aria-pressed", "true");
+    expect(ids()).toEqual(["0_tr55", "2_tr112"]);
+    fireEvent.click(within(chart).getByRole("button", { name: /false-alarm rate/ }));
+    expect(ids()).toEqual(["2_tr112", "4_tr9"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all rules" }));
+    expect(ids()).toEqual(["0_tr55", "2_tr112", "4_tr9"]);
+  });
 });

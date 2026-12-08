@@ -7,6 +7,9 @@ import { useTip, type Tip } from "./tooltip";
 export const plotted = (m: MetricDiff) =>
   m.name.endsWith(" F1") || m.name === "false-alarm rate" || m.change !== "no clear difference";
 
+/** Which verdicts a metric row is about: a rule id, or "safe" for false alarms. */
+export const scopeOf = (m: MetricDiff) => (m.name === "false-alarm rate" ? "safe" : m.name.split(" ")[0]);
+
 // axis from −1 to +1
 const pos = (x: number) => Math.min(100, Math.max(0, (x + 1) * 50));
 
@@ -24,9 +27,15 @@ function metricTip(m: MetricDiff, labelA: string, labelB: string): Tip {
   };
 }
 
-type Props = { metrics: MetricDiff[]; labelA: string; labelB: string };
+type Props = {
+  metrics: MetricDiff[];
+  labelA: string;
+  labelB: string;
+  scope: string;
+  onScope: (scope: string) => void;
+};
 
-export function Forest({ metrics, labelA, labelB }: Props) {
+export function Forest({ metrics, labelA, labelB, scope, onScope }: Props) {
   const tip = useTip();
   const shown = metrics.filter(plotted);
   const hidden = metrics.length - shown.length;
@@ -34,14 +43,22 @@ export function Forest({ metrics, labelA, labelB }: Props) {
     <div className="fp">
       <ul className="fr-list" aria-label="B − A per metric">
         {shown.map((m) => (
-          <li key={m.name} className={`fr ${tone(m)}`} {...tip(metricTip(m, labelA, labelB))}>
-            <span className="fm">{m.name}</span>
+          <li key={m.name}>
+            <button
+              type="button"
+              className={`fr ${tone(m)}${scope === scopeOf(m) ? " on" : ""}`}
+              aria-pressed={scope === scopeOf(m)}
+              onClick={() => onScope(scope === scopeOf(m) ? "" : scopeOf(m))}
+              {...tip(metricTip(m, labelA, labelB))}
+            >
+              <span className="fm">{m.name}</span>
             <span className="ft">
-              <i className="z" />
-              <i className="ci" style={{ left: `${pos(m.lo)}%`, width: `${pos(m.hi) - pos(m.lo)}%` }} />
+                <i className="z" />
+                <i className="ci" style={{ left: `${pos(m.lo)}%`, width: `${pos(m.hi) - pos(m.lo)}%` }} />
               <i className="pt0" style={{ left: `${pos(m.diff)}%` }} />
             </span>
-            <span className="fv">{signed(m.diff)}</span>
+              <span className="fv">{signed(m.diff)}</span>
+            </button>
           </li>
         ))}
       </ul>
