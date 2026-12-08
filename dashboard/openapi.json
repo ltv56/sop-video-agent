@@ -1,6 +1,94 @@
 {
  "components": {
   "schemas": {
+   "Answer": {
+    "properties": {
+     "calls": {
+      "title": "Calls",
+      "type": "number"
+     },
+     "end_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End S"
+     },
+     "explanation": {
+      "title": "Explanation",
+      "type": "string"
+     },
+     "latency_s": {
+      "title": "Latency S",
+      "type": "number"
+     },
+     "start_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start S"
+     },
+     "violation": {
+      "title": "Violation",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "violation",
+     "start_s",
+     "end_s",
+     "explanation",
+     "latency_s",
+     "calls"
+    ],
+    "title": "Answer",
+    "type": "object"
+   },
+   "ClipDetail": {
+    "properties": {
+     "camera": {
+      "title": "Camera",
+      "type": "string"
+     },
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "string"
+     },
+     "duration_s": {
+      "title": "Duration S",
+      "type": "number"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/RuleAnswers"
+      },
+      "title": "Rules",
+      "type": "array"
+     }
+    },
+    "required": [
+     "clip_id",
+     "label",
+     "duration_s",
+     "camera",
+     "rules"
+    ],
+    "title": "ClipDetail",
+    "type": "object"
+   },
    "Comparison": {
     "properties": {
      "a": {
@@ -129,6 +217,39 @@
      "higher_is_better"
     ],
     "title": "MetricDiff",
+    "type": "object"
+   },
+   "RuleAnswers": {
+    "properties": {
+     "a": {
+      "$ref": "#/components/schemas/Answer"
+     },
+     "b": {
+      "$ref": "#/components/schemas/Answer"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "truth": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Truth"
+     }
+    },
+    "required": [
+     "rule",
+     "truth",
+     "a",
+     "b"
+    ],
+    "title": "RuleAnswers",
     "type": "object"
    },
    "RuleF1": {
@@ -320,6 +441,63 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/clip": {
+   "get": {
+    "operationId": "get_clip_api_clip_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "a",
+      "required": true,
+      "schema": {
+       "title": "A",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "b",
+      "required": true,
+      "schema": {
+       "title": "B",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "clip",
+      "required": true,
+      "schema": {
+       "title": "Clip",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClipDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Clip"
+   }
+  },
   "/api/compare": {
    "get": {
     "operationId": "compare_runs_api_compare_get",

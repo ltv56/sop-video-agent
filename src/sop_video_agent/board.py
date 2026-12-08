@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from sop_video_agent.eval import false_alarm_rate, rule_metrics
-from sop_video_agent.pipeline import RunResult, load_run
+from sop_video_agent.pipeline import ClipRun, RunResult, load_run
 from sop_video_agent.report import changed_settings, compare_metrics, score, summarize_usage
 from sop_video_agent.results import SPLIT_ROLE, load_benchmark, method
 from sop_video_agent.truth import TruthTable, load_truth
@@ -66,6 +66,30 @@ class Verdict(BaseModel):
     a: bool
     b: bool
     status: Literal["fixed", "broke"]
+
+
+class Answer(BaseModel):
+    violation: bool
+    start_s: float | None
+    end_s: float | None
+    explanation: str
+    latency_s: float
+    calls: float
+
+
+class RuleAnswers(BaseModel):
+    rule: str
+    truth: bool | None  # None when the labels do not score this clip on its own
+    a: Answer
+    b: Answer
+
+
+class ClipDetail(BaseModel):
+    clip_id: str
+    label: str
+    duration_s: float
+    camera: str
+    rules: list[RuleAnswers]
 
 
 BOOT_N = 1000
@@ -189,6 +213,43 @@ def changed_verdicts(a: RunResult, b: RunResult, truth: TruthTable | None) -> li
     return sorted(out, key=lambda v: (v.status != "broke", v.rule, v.clip_id))
 
 
+def find_clip(run: RunResult, clip_id: str) -> ClipRun:
+    for clip in run.clips:
+        if clip.label.clip_id == clip_id:
+            return clip
+    raise HTTPException(404, f"run {run.run_id} has no clip {clip_id}")
+
+
+def answers(clip: ClipRun) -> dict[str, Answer]:
+    return {
+        r.rule_id: Answer(
+            violation=r.verdict.violation,
+            start_s=r.verdict.start_s,
+            end_s=r.verdict.end_s,
+            explanation=r.verdict.explanation,
+            latency_s=r.usage.latency_s,
+            calls=r.usage.calls,
+        )
+        for r in clip.results
+    }
+
+
+def clip_detail(a: RunResult, b: RunResult, clip_id: str, truth: TruthTable | None) -> ClipDetail:
+    ca, cb = find_clip(a, clip_id), find_clip(b, clip_id)
+    said = {p.rule_id: p.truth for p in score(a, truth).predictions if p.clip_id == clip_id}
+    aa, ab = answers(ca), answers(cb)
+    return ClipDetail(
+        clip_id=clip_id,
+        label=ca.label.label,
+        duration_s=ca.duration_s,
+        camera=ca.camera,
+        rules=[
+            RuleAnswers(rule=r, truth=said.get(r), a=aa[r], b=ab[r])
+            for r in sorted(aa.keys() & ab.keys())
+        ],
+    )
+
+
 board = Board(Path("results"))
 router = APIRouter(prefix="/api")
 
@@ -207,3 +268,8 @@ def compare_runs(a: str, b: str) -> Comparison:
 @router.get("/verdicts")
 def list_verdicts(a: str, b: str) -> list[Verdict]:
     return changed_verdicts(board.run(a), board.run(b), board.truth())
+
+
+@router.get("/clip")
+def get_clip(a: str, b: str, clip: str) -> ClipDetail:
+    return clip_detail(board.run(a), board.run(b), clip, board.truth())

@@ -137,3 +137,27 @@ def test_verdicts_is_empty_for_a_run_against_itself(board: tuple[TestClient, lis
     client, (flag_all, _) = board
     res = client.get("/api/verdicts", params={"a": flag_all, "b": flag_all})
     assert res.json() == []
+
+
+def test_clip_gives_each_rules_truth_and_both_runs_answers(
+    board: tuple[TestClient, list[str]],
+) -> None:
+    client, (flag_all, flag_none) = board
+    res = client.get("/api/clip", params={"a": flag_all, "b": flag_none, "clip": "u"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["clip_id"] == "u"
+    assert body["label"] == "Carrying Overload with Forklift"
+    assert body["duration_s"] > 0
+    [r4] = body["rules"]
+    assert (r4["rule"], r4["truth"]) == ("R4", True)
+    assert (r4["a"]["violation"], r4["a"]["explanation"]) == (True, "seen")
+    assert (r4["b"]["violation"], r4["b"]["explanation"]) == (False, "clear")
+    assert r4["a"]["latency_s"] == 1.0
+
+
+def test_clip_says_which_clip_is_unknown(board: tuple[TestClient, list[str]]) -> None:
+    client, (flag_all, flag_none) = board
+    res = client.get("/api/clip", params={"a": flag_all, "b": flag_none, "clip": "zz"})
+    assert res.status_code == 404
+    assert "zz" in res.json()["detail"]
