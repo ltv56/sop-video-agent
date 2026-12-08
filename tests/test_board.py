@@ -10,7 +10,9 @@ from PIL import Image
 
 from sop_video_agent import api
 from sop_video_agent.behaviours import ClipLabel
-from sop_video_agent.pipeline import RunConfig, run_pipeline, save_run
+from sop_video_agent.check import CheckResult, Usage
+from sop_video_agent.check import Verdict as Answered
+from sop_video_agent.pipeline import ClipRun, RunConfig, RunResult, run_pipeline, save_run
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import VLMResponse
 
@@ -185,3 +187,63 @@ def test_frame_says_the_dataset_is_missing(
     res = client.get("/api/frame", params={"clip": "u", "t": 0})
     assert res.status_code == 404
     assert "dataset" in res.json()["detail"]
+
+
+CAMERAS = """max_diff: 25
+cameras:
+  - id: cam
+    reference: ref.png
+    zones:
+      R4: [[0, 0], [1, 0], [1, 1]]
+"""
+
+
+def zones_run(video: Path, folder: Path) -> str:
+    """A run whose clip "u" has R4 results stored the way a zones run stores them."""
+    raw = json.dumps(
+        {
+            "camera": "cam",
+            "zone": "R4",
+            "people": [[0.0, 0.5, 0.9, 0.97, True], [1.0, 0.1, 0.1, 0.8, False]],
+        }
+    )
+    verdict = Answered(True, 0.0, 1.0, "person in the R4 zone", False)
+    clip = ClipRun(
+        ClipLabel("u", video.name, "train", "Carrying Overload with Forklift", "R4", True),
+        5.0,
+        [CheckResult("R4", verdict, Usage(0, 0, 1.0, 2.0), raw)],
+        camera="cam",
+    )
+    config = RunConfig(model="fake", fps=1.0, max_frames=3, split="train", zones="z1")
+    run = RunResult(run_id=config.digest(), config=config, clips=[clip])
+    save_run(run, folder / f"{run.run_id}.json")
+    cameras = CAMERAS
+    (folder / "cameras.yaml").write_text(cameras, encoding="utf-8")
+    return run.run_id
+
+
+def test_zones_gives_the_zone_and_the_feet_a_zones_run_found(
+    board: tuple[TestClient, list[str]], sample_video: Path, tmp_path: Path
+) -> None:
+    client, ids = board
+    zid = zones_run(sample_video, tmp_path)
+    listing = f'runs: ["{ids[0]}", "{zid}"]\n'
+    (tmp_path / "benchmark.yaml").write_text(listing, encoding="utf-8")
+    api.board.configure(tmp_path, data=sample_video.parent, cameras=tmp_path / "cameras.yaml")
+    res = client.get("/api/zones", params={"clip": "u"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["run_id"] == zid
+    assert body["camera"] == "cam"
+    assert body["zones"] == {"R4": [[0, 0], [1, 0], [1, 1]]}
+    assert body["people"] == [
+        {"rule": "R4", "t": 0.0, "x": 0.5, "y": 0.9, "score": 0.97, "inside": True},
+        {"rule": "R4", "t": 1.0, "x": 0.1, "y": 0.1, "score": 0.8, "inside": False},
+    ]
+
+
+def test_zones_is_empty_when_no_zones_run_has_the_clip(board: tuple[TestClient, list[str]]) -> None:
+    client, _ = board
+    res = client.get("/api/zones", params={"clip": "u"})
+    assert res.status_code == 200
+    assert res.json() == {"run_id": "", "camera": "", "zones": {}, "people": []}

@@ -1,10 +1,12 @@
 """Read-only API behind the dashboard: the runs listed in results/benchmark.yaml."""
 
 import io
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+import yaml
 from fastapi import APIRouter, HTTPException, Response
 from PIL import Image
 from pydantic import BaseModel
@@ -97,18 +99,35 @@ class ClipDetail(BaseModel):
     rules: list[RuleAnswers]
 
 
+class Person(BaseModel):
+    rule: str
+    t: float
+    x: float
+    y: float
+    score: float
+    inside: bool
+
+
+class Zones(BaseModel):
+    run_id: str
+    camera: str
+    zones: dict[str, list[list[float]]]
+    people: list[Person]
+
+
 BOOT_N = 1000
 
 
 class Board:
     """Runs and labels, read once from a results folder."""
 
-    def __init__(self, results: Path, data: Path) -> None:
-        self.configure(results, data)
+    def __init__(self, results: Path, data: Path, cameras: Path) -> None:
+        self.configure(results, data, cameras)
 
-    def configure(self, results: Path, data: Path) -> None:
+    def configure(self, results: Path, data: Path, cameras: Path | None = None) -> None:
         self.results = results
         self.data = data
+        self.cameras = cameras or results / "cameras.yaml"
         self._runs: dict[str, RunResult] | None = None
         self._truth: TruthTable | None = None
         self._compared: dict[tuple[str, str], Comparison] = {}
@@ -275,7 +294,29 @@ def frame_jpeg(video: Path, t: float, width: int) -> bytes:
     return buf.getvalue()
 
 
-board = Board(Path("results"), Path("data/behaviours"))
+def clip_zones(runs: dict[str, RunResult], clip_id: str, cameras: Path) -> Zones:
+    """Feet a zones run found in this clip (the latest published run that has it)."""
+    for run in reversed(list(runs.values())):
+        if run.config.zones in ("", "none"):
+            continue
+        clip = next((c for c in run.clips if c.label.clip_id == clip_id), None)
+        if clip is None or not clip.camera:
+            continue
+        people = []
+        for r in clip.results:
+            found = json.loads(r.raw).get("people") if r.raw.startswith("{") else None
+            for t, x, y, conf, inside in found or []:
+                people.append(Person(rule=r.rule_id, t=t, x=x, y=y, score=conf, inside=inside))
+        polygons: dict[str, list[list[float]]] = {}
+        if cameras.exists():
+            for cam in yaml.safe_load(cameras.read_text(encoding="utf-8"))["cameras"]:
+                if cam["id"] == clip.camera:
+                    polygons = cam.get("zones", {})
+        return Zones(run_id=run.run_id, camera=clip.camera, zones=polygons, people=people)
+    return Zones(run_id="", camera="", zones={}, people=[])
+
+
+board = Board(Path("results"), Path("data/behaviours"), Path("config/cameras.yaml"))
 router = APIRouter(prefix="/api")
 
 
@@ -319,3 +360,8 @@ def get_frame(clip: str, t: float, w: int = 640) -> Response:
 @router.get("/clip")
 def get_clip(a: str, b: str, clip: str) -> ClipDetail:
     return clip_detail(board.run(a), board.run(b), clip, board.truth())
+
+
+@router.get("/zones")
+def get_zones(clip: str) -> Zones:
+    return clip_zones(board.runs(), clip, board.cameras)

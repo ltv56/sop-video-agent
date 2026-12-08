@@ -92,6 +92,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Zones */
+        get: operations["get_zones_api_zones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -174,6 +191,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Person */
+        Person: {
+            /** Inside */
+            inside: boolean;
+            /** Rule */
+            rule: string;
+            /** Score */
+            score: number;
+            /** T */
+            t: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** RuleAnswers */
         RuleAnswers: {
             a: components["schemas"]["Answer"];
@@ -253,6 +285,19 @@ export interface components {
             status: "fixed" | "broke";
             /** Truth */
             truth: boolean;
+        };
+        /** Zones */
+        Zones: {
+            /** Camera */
+            camera: string;
+            /** People */
+            people: components["schemas"]["Person"][];
+            /** Run Id */
+            run_id: string;
+            /** Zones */
+            zones: {
+                [key: string]: number[][];
+            };
         };
     };
     responses: never;
@@ -400,6 +445,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Verdict"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_zones_api_zones_get: {
+        parameters: {
+            query: {
+                clip: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zones"];
                 };
             };
             /** @description Validation Error */
