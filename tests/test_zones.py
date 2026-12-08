@@ -193,6 +193,7 @@ def test_a_run_without_zones_keeps_its_old_id() -> None:
     old = {
         k: v
         for k, v in cfg.__dict__.items()
-        if k not in ("agent", "max_steps", "recheck", "zones", "cameras")
+        if k
+        not in ("agent", "max_steps", "recheck", "zones", "cameras", "max_tokens", "temperature")
     }
     assert cfg.digest() == digest(old)

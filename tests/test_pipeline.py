@@ -1,4 +1,5 @@
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -7,7 +8,7 @@ import pytest
 from sop_video_agent.behaviours import ClipLabel
 from sop_video_agent.cache import CachedVLM, VLMCache
 from sop_video_agent.ingest import Frame, sample_frames
-from sop_video_agent.pipeline import RunConfig, RunResult, run_pipeline, to_predictions
+from sop_video_agent.pipeline import RunConfig, RunResult, digest, run_pipeline, to_predictions
 from sop_video_agent.report import render_report
 from sop_video_agent.rules import Rule
 from sop_video_agent.vlm import VLMResponse
@@ -299,3 +300,17 @@ def test_changed_settings_skip_clip_selection_and_unrecorded_fields(sample_video
     old = replace(new, run_id="old", config=old_config)
     assert changed_settings(old, new) == ["max_side 1024 → 640"]
     assert unrecorded_settings(old, new) == ["clip_set", "rules"]
+
+
+def test_run_id_changes_with_sampling_params() -> None:
+    base = RunConfig(model="m", fps=1.0, max_frames=8, split="train")
+    assert base.digest() != RunConfig(**{**asdict(base), "max_tokens": 1024}).digest()
+    assert base.digest() != RunConfig(**{**asdict(base), "temperature": 0.7}).digest()
+
+
+def test_default_sampling_params_keep_published_run_ids() -> None:
+    cfg = RunConfig(model="m", fps=1.0, max_frames=8, split="train")
+    data = asdict(cfg)
+    for key in ("agent", "max_steps", "recheck", "zones", "cameras", "max_tokens", "temperature"):
+        del data[key]
+    assert cfg.digest() == digest(data)
