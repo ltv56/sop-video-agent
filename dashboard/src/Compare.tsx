@@ -1,19 +1,31 @@
 import { useState } from "react";
-import { useCompare } from "./api/client";
+import { useCompare, type Comparison } from "./api/client";
 import { Forest } from "./Forest";
 import { MetricTable } from "./MetricTable";
 import type { Pair } from "./pair";
+import { Verdicts } from "./Verdicts";
 
-export function Compare({ pair, labels }: { pair: Pair; labels: Map<string, string> }) {
-  const cmp = useCompare(pair.a, pair.b);
-  const [view, setView] = useState<"chart" | "table">("chart");
+type Props = { pair: Pair; labels: Map<string, string> };
+
+export function Compare({ pair, labels }: Props) {
   if (!pair.a || !pair.b) return <Empty title="Pick two runs to compare" note="Choose A and B at the top." />;
   if (pair.a === pair.b) return <Empty title="Pick two different runs" note="A and B are the same run." />;
+  const labelA = labels.get(pair.a) ?? pair.a;
+  const labelB = labels.get(pair.b) ?? pair.b;
+  return (
+    <>
+      <Metrics pair={pair} labelA={labelA} labelB={labelB} />
+      <Verdicts pair={pair} labelA={labelA} labelB={labelB} />
+    </>
+  );
+}
+
+function Metrics({ pair, labelA, labelB }: { pair: Pair; labelA: string; labelB: string }) {
+  const cmp = useCompare(pair.a, pair.b);
+  const [view, setView] = useState<"chart" | "table">("chart");
   if (cmp.isError) return <Empty title="Cannot compare these runs" note={cmp.error.message} />;
-  if (!cmp.data) return <Empty title="Comparing…" note="The bootstrap takes a few seconds the first time." />;
-  const c = cmp.data;
-  const labelA = labels.get(c.a) ?? c.a;
-  const labelB = labels.get(c.b) ?? c.b;
+  if (!cmp.data) return <p className="state">Comparing… the bootstrap takes a few seconds the first time.</p>;
+  const c: Comparison = cmp.data;
   return (
     <section className="cmp">
       <div className="hd">
@@ -54,7 +66,7 @@ export function Compare({ pair, labels }: { pair: Pair; labels: Map<string, stri
   );
 }
 
-function Empty({ title, note }: { title: string; note: string }) {
+export function Empty({ title, note }: { title: string; note: string }) {
   return (
     <div className="empty">
       <b>{title}</b>
