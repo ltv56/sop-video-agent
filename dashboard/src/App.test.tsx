@@ -105,10 +105,37 @@ describe("App", () => {
     history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
     serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
     show();
-    const table = await screen.findByRole("table");
+    fireEvent.click(await screen.findByRole("button", { name: "Table" }));
+    const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(COMPARE.metrics.length + 1);
     const recall = within(table).getByRole("row", { name: /R1 recall/ });
     expect(recall).toHaveTextContent("R1 recall1.000.76−0.24−0.42 to −0.09");
     expect(within(table).getByRole("columnheader", { name: "B · pipeline + recheck r1" })).toBeInTheDocument();
+  });
+
+  it("plots F1, false alarms and clear changes; the rest stays in the table", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    const chart = await screen.findByRole("list", { name: "B − A per metric" });
+    const names = within(chart)
+      .getAllByRole("listitem")
+      .map((r) => r.querySelector(".fm")?.textContent);
+    expect(names).toEqual(["R1 recall", "R1 F1", "R2 F1", "false-alarm rate"]);
+    expect(screen.getByText("1 metric with no clear difference is only in the table.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("shows a metric's A, B and CI in a tooltip", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    const chart = await screen.findByRole("list", { name: "B − A per metric" });
+    fireEvent.pointerMove(within(chart).getByText("R1 recall"));
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("A · pipeline1.00");
+    expect(tip).toHaveTextContent("95% CI−0.42 to −0.09");
+    expect(tip).toHaveTextContent("worse: the CI is below 0");
   });
 });
