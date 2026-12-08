@@ -20,3 +20,23 @@ export function useRuns() {
     },
   });
 }
+
+export type Comparison = components["schemas"]["Comparison"];
+export type MetricDiff = components["schemas"]["MetricDiff"];
+
+const detail = (error: unknown) =>
+  error && typeof error === "object" && "detail" in error && typeof error.detail === "string"
+    ? error.detail
+    : "the API did not answer";
+
+export function useCompare(a: string, b: string) {
+  return useQuery({
+    queryKey: ["compare", a, b],
+    enabled: Boolean(a && b && a !== b),
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/compare", { params: { query: { a, b } } });
+      if (error || !data) throw new Error(detail(error));
+      return data;
+    },
+  });
+}

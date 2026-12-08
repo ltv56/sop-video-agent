@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { RUNS } from "./test/fixtures";
+import { COMPARE, RUNS } from "./test/fixtures";
 import { TooltipLayer } from "./tooltip";
 
 function show() {
@@ -16,29 +16,46 @@ function show() {
   );
 }
 
-function serve(body: unknown, status = 200) {
+type Reply = unknown | { status: number; body: unknown };
+
+/** Stubs fetch: answers by path, so /api/runs and /api/compare can differ. */
+function serve(routes: Record<string, Reply>) {
+  const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })),
+    vi.fn(async (req: Request) => {
+      const url = new URL(req.url);
+      calls.push(url.pathname + url.search);
+      const r = routes[url.pathname];
+      const { status, body } =
+        r && typeof r === "object" && "status" in r ? (r as { status: number; body: unknown }) : { status: 200, body: r };
+      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    }),
   );
+  return calls;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
+});
 
 describe("App", () => {
-  it("lists the runs by name and short id", async () => {
-    serve(RUNS);
+  it("lists the runs by name and mean F1", async () => {
+    serve({ "/api/runs": RUNS });
     show();
-    expect(await screen.findByText("pipeline · 640 px")).toBeInTheDocument();
-    expect(screen.getByText("pipeline + recheck r1")).toBeInTheDocument();
-    expect(screen.getByText("eaa24f5")).toBeInTheDocument();
+    const list = within(await screen.findByRole("list", { name: "Runs" }));
+    expect(list.getByText("pipeline · 640 px")).toBeInTheDocument();
+    expect(list.getByText("pipeline + recheck r1")).toBeInTheDocument();
+    const r1 = list.getByText("pipeline + recheck r1").closest("li")!;
+    expect(r1).toHaveTextContent(".42");
     expect(screen.getByText("Runs · 4")).toBeInTheDocument();
   });
 
   it("shows a run's numbers in a tooltip on hover", async () => {
-    serve(RUNS);
+    serve({ "/api/runs": RUNS });
     show();
-    fireEvent.pointerMove(await screen.findByText("pipeline + recheck r1"));
+    fireEvent.pointerMove(within(await screen.findByRole("list", { name: "Runs" })).getByText("pipeline + recheck r1"));
     const tip = screen.getByRole("tooltip");
     expect(tip).toHaveTextContent("eaa24f550cb5");
     expect(tip).toHaveTextContent("false alarms0.66");
@@ -47,8 +64,89 @@ describe("App", () => {
   });
 
   it("says so when the API cannot be reached", async () => {
-    serve({ detail: "boom" }, 500);
+    serve({ "/api/runs": { status: 500, body: { detail: "boom" } } });
     show();
     expect(await screen.findByText(/Could not load runs/)).toBeInTheDocument();
+  });
+
+  it("compares the runs picked as A and B, and keeps them in the URL", async () => {
+    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    fireEvent.change(await screen.findByLabelText("Run A"), { target: { value: "ac4903320342" } });
+    fireEvent.change(screen.getByLabelText("Run B"), { target: { value: "eaa24f550cb5" } });
+    expect(await screen.findByText(/resampling 134 recordings/)).toBeInTheDocument();
+    expect(calls).toContain("/api/compare?a=ac4903320342&b=eaa24f550cb5");
+    expect(location.search).toBe("?a=ac4903320342&b=eaa24f550cb5");
+  });
+
+  it("starts from the runs in the URL and swaps them", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    const calls = serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    expect(await screen.findByLabelText("Run A")).toHaveValue("ac4903320342");
+    fireEvent.click(screen.getByRole("button", { name: "Swap A and B" }));
+    expect(screen.getByLabelText("Run A")).toHaveValue("eaa24f550cb5");
+    expect(location.search).toBe("?a=eaa24f550cb5&b=ac4903320342");
+    await screen.findByText(/resampling/);
+    expect(calls).toContain("/api/compare?a=eaa24f550cb5&b=ac4903320342");
+  });
+
+  it("explains why runs cannot be compared", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({
+      "/api/runs": RUNS,
+      "/api/compare": { status: 409, body: { detail: "paired comparison needs two runs over the same clips" } },
+    });
+    show();
+    const main = await screen.findByRole("main");
+    expect(await within(main).findByText(/needs two runs over the same clips/)).toBeInTheDocument();
+  });
+
+  it("lists every metric's A, B and B − A with its CI in a table", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Table" }));
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(COMPARE.metrics.length + 1);
+    const recall = within(table).getByRole("row", { name: /R1 recall/ });
+    expect(recall).toHaveTextContent("R1 recall1.000.76−0.24−0.42 to −0.09");
+    expect(within(table).getByRole("columnheader", { name: "B · pipeline + recheck r1" })).toBeInTheDocument();
+  });
+
+  it("plots F1, false alarms and clear changes; the rest stays in the table", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    const chart = await screen.findByRole("list", { name: "B − A per metric" });
+    const names = within(chart)
+      .getAllByRole("listitem")
+      .map((r) => r.querySelector(".fm")?.textContent);
+    expect(names).toEqual(["R1 recall", "R1 F1", "R2 F1", "false-alarm rate"]);
+    expect(screen.getByText("1 metric with no clear difference is only in the table.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("shows a metric's A, B and CI in a tooltip", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    const chart = await screen.findByRole("list", { name: "B − A per metric" });
+    fireEvent.pointerMove(within(chart).getByText("R1 recall"));
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("A · pipeline1.00");
+    expect(tip).toHaveTextContent("95% CI−0.42 to −0.09");
+    expect(tip).toHaveTextContent("worse: the CI is below 0");
+  });
+
+  it("marks runs A and B in the sidebar", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE });
+    show();
+    const list = within(await screen.findByRole("list", { name: "Runs" }));
+    expect(list.getByText("pipeline + recheck r1").closest("li")).toHaveAccessibleName(/^B /);
+    expect(list.getByText("pipeline").closest("li")).toHaveAccessibleName(/^A /);
+    expect(list.getByText("pipeline · 640 px").closest("li")).not.toHaveAccessibleName(/^[AB] /);
   });
 });

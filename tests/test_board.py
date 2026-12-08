@@ -74,3 +74,32 @@ def test_runs_is_empty_without_a_benchmark(tmp_path: Path) -> None:
     res = TestClient(api.app).get("/api/runs")
     assert res.status_code == 200
     assert res.json() == []
+
+
+def test_compare_gives_b_minus_a_per_metric_with_a_ci(
+    board: tuple[TestClient, list[str]],
+) -> None:
+    client, (flag_all, flag_none) = board
+    res = client.get("/api/compare", params={"a": flag_all, "b": flag_none})
+    assert res.status_code == 200
+    body = res.json()
+    assert (body["a"], body["b"]) == (flag_all, flag_none)
+    assert (body["units"], body["unit"], body["resampled"]) == (2, "clips", "clips")
+    assert body["resampled_units"] == 2
+    assert body["changed"] == ["max_side 640 → 1024"]
+    by_name = {m["name"]: m for m in body["metrics"]}
+    assert list(by_name) == ["R4 precision", "R4 recall", "R4 F1", "false-alarm rate"]
+    fa = by_name["false-alarm rate"]
+    assert (fa["a"], fa["b"], fa["diff"]) == (1.0, 0.0, -1.0)
+    assert fa["higher_is_better"] is False
+    assert fa["lo"] <= fa["diff"] <= fa["hi"]
+    recall = by_name["R4 recall"]
+    assert (recall["a"], recall["b"], recall["higher_is_better"]) == (1.0, 0.0, True)
+    assert recall["change"] in {"better", "worse", "no clear difference"}
+
+
+def test_compare_says_which_run_is_unknown(board: tuple[TestClient, list[str]]) -> None:
+    client, (flag_all, _) = board
+    res = client.get("/api/compare", params={"a": flag_all, "b": "nope"})
+    assert res.status_code == 404
+    assert "nope" in res.json()["detail"]

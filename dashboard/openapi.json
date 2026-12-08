@@ -1,6 +1,136 @@
 {
  "components": {
   "schemas": {
+   "Comparison": {
+    "properties": {
+     "a": {
+      "title": "A",
+      "type": "string"
+     },
+     "b": {
+      "title": "B",
+      "type": "string"
+     },
+     "boot_n": {
+      "title": "Boot N",
+      "type": "integer"
+     },
+     "changed": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changed",
+      "type": "array"
+     },
+     "metrics": {
+      "items": {
+       "$ref": "#/components/schemas/MetricDiff"
+      },
+      "title": "Metrics",
+      "type": "array"
+     },
+     "resampled": {
+      "title": "Resampled",
+      "type": "string"
+     },
+     "resampled_units": {
+      "title": "Resampled Units",
+      "type": "integer"
+     },
+     "seed": {
+      "title": "Seed",
+      "type": "integer"
+     },
+     "unit": {
+      "title": "Unit",
+      "type": "string"
+     },
+     "units": {
+      "title": "Units",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "a",
+     "b",
+     "units",
+     "unit",
+     "resampled",
+     "resampled_units",
+     "boot_n",
+     "seed",
+     "changed",
+     "metrics"
+    ],
+    "title": "Comparison",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "MetricDiff": {
+    "properties": {
+     "a": {
+      "title": "A",
+      "type": "number"
+     },
+     "b": {
+      "title": "B",
+      "type": "number"
+     },
+     "change": {
+      "enum": [
+       "better",
+       "worse",
+       "no clear difference"
+      ],
+      "title": "Change",
+      "type": "string"
+     },
+     "diff": {
+      "title": "Diff",
+      "type": "number"
+     },
+     "hi": {
+      "title": "Hi",
+      "type": "number"
+     },
+     "higher_is_better": {
+      "title": "Higher Is Better",
+      "type": "boolean"
+     },
+     "lo": {
+      "title": "Lo",
+      "type": "number"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "a",
+     "b",
+     "diff",
+     "lo",
+     "hi",
+     "change",
+     "higher_is_better"
+    ],
+    "title": "MetricDiff",
+    "type": "object"
+   },
    "RuleF1": {
     "properties": {
      "f1": {
@@ -94,6 +224,46 @@
     ],
     "title": "RunSummary",
     "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
    }
   }
  },
@@ -103,6 +273,54 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/compare": {
+   "get": {
+    "operationId": "compare_runs_api_compare_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "a",
+      "required": true,
+      "schema": {
+       "title": "A",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "b",
+      "required": true,
+      "schema": {
+       "title": "B",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Comparison"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Compare Runs"
+   }
+  },
   "/api/runs": {
    "get": {
     "operationId": "list_runs_api_runs_get",

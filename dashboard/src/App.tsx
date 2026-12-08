@@ -1,11 +1,15 @@
 import { useMemo } from "react";
 import { useRuns } from "./api/client";
+import { Compare } from "./Compare";
+import { usePair } from "./pair";
+import { Pickers } from "./Pickers";
 import { RunList } from "./RunList";
 import { runLabels } from "./runs";
 
 export function App() {
   const runs = useRuns();
   const labels = useMemo(() => runLabels(runs.data ?? []), [runs.data]);
+  const [pair, setPair] = usePair();
   return (
     <div className="app">
       <header className="bar">
@@ -13,6 +17,7 @@ export function App() {
         <nav className="nav">
           <span className="on">Compare</span>
         </nav>
+        {runs.data && <Pickers runs={runs.data} labels={labels} pair={pair} onChange={setPair} />}
       </header>
       <div className="body">
         <aside className="side">
@@ -21,13 +26,10 @@ export function App() {
           </div>
           {runs.isPending && <p className="state">Loading runs…</p>}
           {runs.isError && <p className="state err">Could not load runs. Is the API running on :8000?</p>}
-          {runs.data && <RunList runs={runs.data} labels={labels} />}
+          {runs.data && <RunList runs={runs.data} labels={labels} pair={pair} />}
         </aside>
         <main className="main">
-          <div className="empty">
-            <b>Pick two runs to compare</b>
-            <span>Hover a run to see its scores.</span>
-          </div>
+          <Compare pair={pair} labels={labels} />
         </main>
       </div>
     </div>
