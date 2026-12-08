@@ -21,3 +21,19 @@ export function usePair(): [Pair, (next: Pair) => void] {
   }, []);
   return [pair, set];
 }
+
+/** One more URL parameter, such as the open clip. */
+export function useParam(name: string): [string, (next: string) => void] {
+  const [value, setValue] = useState(() => new URLSearchParams(location.search).get(name) ?? "");
+  const set = useCallback(
+    (next: string) => {
+      const q = new URLSearchParams(location.search);
+      if (next) q.set(name, next);
+      else q.delete(name);
+      history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
+      setValue(next);
+    },
+    [name],
+  );
+  return [value, set];
+}

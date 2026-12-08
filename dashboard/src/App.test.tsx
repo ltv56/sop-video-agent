@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { COMPARE, RUNS, VERDICTS } from "./test/fixtures";
+import { clipDetail, COMPARE, RUNS, VERDICTS } from "./test/fixtures";
 import { TooltipLayer } from "./tooltip";
 
 function show() {
@@ -16,7 +16,7 @@ function show() {
   );
 }
 
-type Reply = unknown | { status: number; body: unknown };
+type Reply = unknown | { status: number; body: unknown } | ((url: URL) => unknown);
 
 /** Stubs fetch: answers by path, so /api/runs and /api/compare can differ. */
 function serve(routes: Record<string, Reply>) {
@@ -26,7 +26,8 @@ function serve(routes: Record<string, Reply>) {
     vi.fn(async (req: Request) => {
       const url = new URL(req.url);
       calls.push(url.pathname + url.search);
-      const r = routes[url.pathname];
+      const route = routes[url.pathname];
+      const r = typeof route === "function" ? route(url) : route;
       const { status, body } =
         r && typeof r === "object" && "status" in r ? (r as { status: number; body: unknown }) : { status: 200, body: r };
       return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -180,6 +181,20 @@ describe("App", () => {
     expect(tip).toHaveTextContent("A · pipelineflagged");
     expect(tip).toHaveTextContent("B · pipeline + recheck r1not flagged");
     expect(tip).toHaveTextContent("B broke it");
+    expect(tip.querySelector("img")).toHaveAttribute("src", "/api/frame?clip=0_tr55&t=3&w=320");
+  });
+
+  it("shows the first frame as a thumbnail on each changed verdict", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    const list = await screen.findByRole("list", { name: "Changed verdicts" });
+    const thumbs = [...list.querySelectorAll("img")];
+    expect(thumbs.map((t) => t.getAttribute("src"))).toEqual([
+      "/api/frame?clip=0_tr55&t=0&w=96",
+      "/api/frame?clip=2_tr112&t=0&w=96",
+      "/api/frame?clip=4_tr9&t=0&w=96",
+    ]);
   });
 
   it("lays the changed verdicts out by class and rule in the Grid view", async () => {
@@ -219,5 +234,66 @@ describe("App", () => {
     expect(ids()).toEqual(["2_tr112", "4_tr9"]);
     fireEvent.click(screen.getByRole("button", { name: "Show all rules" }));
     expect(ids()).toEqual(["0_tr55", "2_tr112", "4_tr9"]);
+  });
+
+  describe("clip drawer", () => {
+    const routes = {
+      "/api/runs": RUNS,
+      "/api/compare": COMPARE,
+      "/api/verdicts": VERDICTS,
+      "/api/clip": (url: URL) => clipDetail(url.searchParams.get("clip")!),
+    };
+    const open = async () => {
+      history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+      serve(routes);
+      show();
+      const list = await screen.findByRole("list", { name: "Changed verdicts" });
+      fireEvent.click(within(list).getByText("0_tr55"));
+      return screen.findByRole("region", { name: "Clip 0_tr55" });
+    };
+
+    it("opens a clicked verdict's clip beside the list and hides the runs sidebar", async () => {
+      const drawer = await open();
+      expect(location.search).toContain("clip=0_tr55");
+      expect(await within(drawer).findByText("Safe Walkway Violation · 6.0 s")).toBeInTheDocument();
+      expect(await within(drawer).findByText("A on 0_tr55")).toBeInTheDocument();
+      expect(within(drawer).getByText("B on 0_tr55")).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Runs" })).toBeNull();
+      const row = within(screen.getByRole("list", { name: "Changed verdicts" })).getByText("0_tr55").closest("li");
+      expect(row).toHaveAttribute("aria-current", "true");
+    });
+
+    it("shows six frames from the clip", async () => {
+      const drawer = await open();
+      await within(drawer).findByText("A on 0_tr55");
+      const frames = within(drawer).getAllByRole("img");
+      expect(frames).toHaveLength(6);
+      expect(frames[0]).toHaveAttribute("src", "/api/frame?clip=0_tr55&t=0.5&w=320");
+    });
+
+    it("moves between clips with the buttons and arrow keys, and closes on Esc", async () => {
+      await open();
+      expect(screen.getByRole("button", { name: "Previous clip" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Next clip" }));
+      expect(await screen.findByRole("region", { name: "Clip 2_tr112" })).toBeInTheDocument();
+      fireEvent.keyDown(document.body, { key: "ArrowDown" });
+      expect(await screen.findByRole("region", { name: "Clip 4_tr9" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Next clip" })).toBeDisabled();
+      fireEvent.keyDown(document.body, { key: "ArrowUp" });
+      expect(await screen.findByRole("region", { name: "Clip 2_tr112" })).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("button", { name: "Next clip" }), { key: "Escape" });
+      expect(screen.queryByRole("region", { name: /^Clip/ })).toBeNull();
+      expect(location.search).not.toContain("clip=");
+      expect(screen.getByRole("list", { name: "Runs" })).toBeInTheDocument();
+    });
+
+    it("opens a clip from the keyboard", async () => {
+      history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+      serve(routes);
+      show();
+      const list = await screen.findByRole("list", { name: "Changed verdicts" });
+      fireEvent.keyDown(within(list).getByText("4_tr9").closest("li")!, { key: "Enter" });
+      expect(await screen.findByRole("region", { name: "Clip 4_tr9" })).toBeInTheDocument();
+    });
   });
 });

@@ -1,7 +1,14 @@
 import type { Verdict } from "./api/client";
 import { useTip, type Tip } from "./tooltip";
+import { opens } from "./opens";
 
-type Props = { all: Verdict[]; shown: Verdict[]; tipOf: (v: Verdict) => Tip };
+type Props = {
+  all: Verdict[];
+  shown: Verdict[];
+  clip: string;
+  onClip: (clip: string) => void;
+  tipOf: (v: Verdict) => Tip;
+};
 
 /** Rows are classes, grouped by rule with the violation class first; columns are rules. */
 function layout(all: Verdict[]) {
@@ -25,7 +32,7 @@ function layout(all: Verdict[]) {
   return { rules, labels };
 }
 
-export function VerdictGrid({ all, shown, tipOf }: Props) {
+export function VerdictGrid({ all, shown, clip, onClip, tipOf }: Props) {
   const tip = useTip();
   const { rules, labels } = layout(all);
   return (
@@ -51,9 +58,11 @@ export function VerdictGrid({ all, shown, tipOf }: Props) {
                   .map((v) => (
                     <i
                       key={v.clip_id}
-                      className={`sq ${v.status}`}
+                      className={`sq ${v.status}${v.clip_id === clip ? " on" : ""}`}
                       aria-label={`${v.clip_id}, ${v.status}`}
+                      aria-current={v.clip_id === clip}
                       {...tip(tipOf(v))}
+                      {...opens(v.clip_id, onClip)}
                     />
                   ))}
               </td>
