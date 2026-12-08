@@ -219,6 +219,44 @@
     "title": "MetricDiff",
     "type": "object"
    },
+   "Person": {
+    "properties": {
+     "inside": {
+      "title": "Inside",
+      "type": "boolean"
+     },
+     "rule": {
+      "title": "Rule",
+      "type": "string"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     },
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "x": {
+      "title": "X",
+      "type": "number"
+     },
+     "y": {
+      "title": "Y",
+      "type": "number"
+     }
+    },
+    "required": [
+     "rule",
+     "t",
+     "x",
+     "y",
+     "score",
+     "inside"
+    ],
+    "title": "Person",
+    "type": "object"
+   },
    "RuleAnswers": {
     "properties": {
      "a": {
@@ -436,6 +474,46 @@
      "status"
     ],
     "title": "Verdict",
+    "type": "object"
+   },
+   "Zones": {
+    "properties": {
+     "camera": {
+      "title": "Camera",
+      "type": "string"
+     },
+     "people": {
+      "items": {
+       "$ref": "#/components/schemas/Person"
+      },
+      "title": "People",
+      "type": "array"
+     },
+     "run_id": {
+      "title": "Run Id",
+      "type": "string"
+     },
+     "zones": {
+      "additionalProperties": {
+       "items": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       "type": "array"
+      },
+      "title": "Zones",
+      "type": "object"
+     }
+    },
+    "required": [
+     "run_id",
+     "camera",
+     "zones",
+     "people"
+    ],
+    "title": "Zones",
     "type": "object"
    }
   }
@@ -678,6 +756,45 @@
      }
     },
     "summary": "List Verdicts"
+   }
+  },
+  "/api/zones": {
+   "get": {
+    "operationId": "get_zones_api_zones_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "clip",
+      "required": true,
+      "schema": {
+       "title": "Clip",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Zones"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Zones"
    }
   }
  }
