@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useVerdicts, type Verdict } from "./api/client";
+import { frameUrl, useVerdicts, type Verdict } from "./api/client";
 import { Drawer } from "./Drawer";
 import { opens } from "./opens";
 import type { Pair } from "./pair";
@@ -14,10 +14,12 @@ const FILTERS: [Filter, string][] = [
 ];
 
 const said = (flagged: boolean) => (flagged ? "flagged" : "not flagged");
+const mid = (v: Verdict) => Math.round(v.duration_s * 5) / 10;
 
 function verdictTip(v: Verdict, labelA: string, labelB: string): Tip {
   return {
     title: `${v.clip_id} · ${v.rule}`,
+    img: frameUrl(v.clip_id, mid(v), 320),
     rows: [
       ["class", v.label],
       ["truth", v.truth ? "violation" : "no violation"],
@@ -114,7 +116,9 @@ export function Verdicts({ pair, labelA, labelB, scope, onScope, clip, onClip }:
                 {...tip(verdictTip(v, labelA, labelB))}
                 {...opens(v.clip_id, onClip)}
               >
-                <span className="cid">{v.clip_id}</span>
+                {/* first frame: a later one decodes from the start of the clip, ~1 s each */}
+              <img src={frameUrl(v.clip_id, 0, 96)} alt="" loading="lazy" />
+              <span className="cid">{v.clip_id}</span>
                 <span className="cls">{v.label}</span>
                 <span className="rb">{v.rule}</span>
                 <Icon status={v.status} />

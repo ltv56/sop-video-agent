@@ -65,6 +65,7 @@ class Comparison(BaseModel):
 class Verdict(BaseModel):
     clip_id: str
     label: str
+    duration_s: float
     rule: str
     truth: bool
     a: bool
@@ -197,7 +198,7 @@ def compare(a: RunResult, b: RunResult, truth: TruthTable | None) -> Comparison:
 
 def changed_verdicts(a: RunResult, b: RunResult, truth: TruthTable | None) -> list[Verdict]:
     """Clip-rule pairs that one run gets right and the other wrong, broken ones first."""
-    label = {c.label.clip_id: c.label.label for c in a.clips}
+    clips = {c.label.clip_id: c for c in a.clips}
     pb = {(p.clip_id, p.rule_id): p for p in score(b, truth).predictions}
     out = []
     for p in score(a, truth).predictions:
@@ -207,7 +208,8 @@ def changed_verdicts(a: RunResult, b: RunResult, truth: TruthTable | None) -> li
         out.append(
             Verdict(
                 clip_id=p.clip_id,
-                label=label.get(p.clip_id, ""),
+                label=clips[p.clip_id].label.label if p.clip_id in clips else "",
+                duration_s=clips[p.clip_id].duration_s if p.clip_id in clips else 0.0,
                 rule=p.rule_id,
                 truth=p.truth,
                 a=p.flagged,

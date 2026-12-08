@@ -509,7 +509,7 @@
 }
 .dr {
   display: grid;
-  grid-template-columns: 70px 1fr 30px 16px;
+  grid-template-columns: 54px 70px 1fr 30px 16px;
   gap: 12px;
   align-items: center;
   padding: 5px 8px;
@@ -834,4 +834,12 @@ button.fr {
   .ans .tr {
     display: none;
   }
+}
+.dr img {
+  width: 54px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--soft);
+  display: block;
 }

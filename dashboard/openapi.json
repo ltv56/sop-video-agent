@@ -400,6 +400,10 @@
       "title": "Clip Id",
       "type": "string"
      },
+     "duration_s": {
+      "title": "Duration S",
+      "type": "number"
+     },
      "label": {
       "title": "Label",
       "type": "string"
@@ -424,6 +428,7 @@
     "required": [
      "clip_id",
      "label",
+     "duration_s",
      "rule",
      "truth",
      "a",

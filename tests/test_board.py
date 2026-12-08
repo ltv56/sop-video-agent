@@ -117,6 +117,7 @@ def test_verdicts_lists_the_clip_rules_where_a_and_b_disagree_broken_first(
         {
             "clip_id": "u",
             "label": "Carrying Overload with Forklift",
+            "duration_s": pytest.approx(5.0, abs=0.2),
             "rule": "R4",
             "truth": True,
             "a": True,
@@ -126,6 +127,7 @@ def test_verdicts_lists_the_clip_rules_where_a_and_b_disagree_broken_first(
         {
             "clip_id": "s",
             "label": "Safe Carrying",
+            "duration_s": pytest.approx(5.0, abs=0.2),
             "rule": "R4",
             "truth": False,
             "a": True,

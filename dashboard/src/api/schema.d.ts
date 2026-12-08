@@ -240,6 +240,8 @@ export interface components {
             b: boolean;
             /** Clip Id */
             clip_id: string;
+            /** Duration S */
+            duration_s: number;
             /** Label */
             label: string;
             /** Rule */

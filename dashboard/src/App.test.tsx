@@ -181,6 +181,20 @@ describe("App", () => {
     expect(tip).toHaveTextContent("A · pipelineflagged");
     expect(tip).toHaveTextContent("B · pipeline + recheck r1not flagged");
     expect(tip).toHaveTextContent("B broke it");
+    expect(tip.querySelector("img")).toHaveAttribute("src", "/api/frame?clip=0_tr55&t=3&w=320");
+  });
+
+  it("shows the first frame as a thumbnail on each changed verdict", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    const list = await screen.findByRole("list", { name: "Changed verdicts" });
+    const thumbs = [...list.querySelectorAll("img")];
+    expect(thumbs.map((t) => t.getAttribute("src"))).toEqual([
+      "/api/frame?clip=0_tr55&t=0&w=96",
+      "/api/frame?clip=2_tr112&t=0&w=96",
+      "/api/frame?clip=4_tr9&t=0&w=96",
+    ]);
   });
 
   it("lays the changed verdicts out by class and rule in the Grid view", async () => {

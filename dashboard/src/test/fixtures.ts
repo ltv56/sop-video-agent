@@ -66,9 +66,9 @@ export const COMPARE: Comparison = {
 type Verdict = components["schemas"]["Verdict"];
 
 export const VERDICTS: Verdict[] = [
-  { clip_id: "0_tr55", label: "Safe Walkway Violation", rule: "R1", truth: true, a: true, b: false, status: "broke" },
-  { clip_id: "2_tr112", label: "Safe Walkway", rule: "R1", truth: false, a: true, b: false, status: "fixed" },
-  { clip_id: "4_tr9", label: "Closed Panel Cover", rule: "R3", truth: false, a: true, b: false, status: "fixed" },
+  { clip_id: "0_tr55", label: "Safe Walkway Violation", duration_s: 6, rule: "R1", truth: true, a: true, b: false, status: "broke" },
+  { clip_id: "2_tr112", label: "Safe Walkway", duration_s: 7.3, rule: "R1", truth: false, a: true, b: false, status: "fixed" },
+  { clip_id: "4_tr9", label: "Closed Panel Cover", duration_s: 9, rule: "R3", truth: false, a: true, b: false, status: "fixed" },
 ];
 
 type ClipDetail = components["schemas"]["ClipDetail"];
