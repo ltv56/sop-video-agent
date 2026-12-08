@@ -1,0 +1,22 @@
+import { useQuery } from "@tanstack/react-query";
+import createClient from "openapi-fetch";
+import type { components, paths } from "./schema";
+
+export type RunSummary = components["schemas"]["RunSummary"];
+
+const api = createClient<paths>({
+  baseUrl: window.location.origin,
+  // look up fetch per call so tests can stub it
+  fetch: (req) => globalThis.fetch(req),
+});
+
+export function useRuns() {
+  return useQuery({
+    queryKey: ["runs"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/runs");
+      if (error || !data) throw new Error("could not load runs");
+      return data;
+    },
+  });
+}
