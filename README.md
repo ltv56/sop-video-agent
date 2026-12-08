@@ -27,6 +27,10 @@ make run                    # API: POST /videos, GET /search, GET /health
 docker compose up --build   # the same API in a container (CPU-only torch, ~1.9 GB image)
 ```
 
+## Dashboard
+
+`docker compose up --build` also serves the dashboard at http://localhost:8000: pick two published runs (A and B), see B − A per metric with 95% CIs, the clips where they disagree, and one clip's frames, answers and (for runs with zones) the detected feet. It reads `results/`; frames and thumbnails need the dataset in `data/behaviours` and are left out of the image, so there it shows a note. For development: `make run` and, in `dashboard/`, `npm ci && npm run dev` (http://localhost:5173). `make web-check` runs lint, typecheck, tests and the build; `make api-types` regenerates the TypeScript types from the API.
+
 ## Checking rules
 
 Rules live in [config/rules.yaml](config/rules.yaml). `sva run` sends sampled frames and one question per rule to any OpenAI-compatible vision model, for example one served by vLLM. Without a local GPU, [notebooks/colab_run.ipynb](notebooks/colab_run.ipynb) runs the same commands on a free Colab T4. From a terminal (Linux, macOS or WSL, with the Colab CLI logged in), `scripts/colab-run.sh --recheck r1 ...` does it without the browser: it starts a T4 runtime, uploads `data/vlm_cache.sqlite` so cached answers are not asked again, runs `sva run` in the background with the given arguments, then downloads the run file and the cache (as `data/vlm_cache_remote.sqlite`, to merge with `sva cache-merge`). It leaves the runtime running for the next run; stop it with `colab stop -s sva`.

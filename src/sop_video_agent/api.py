@@ -2,6 +2,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.staticfiles import StaticFiles
 
 from sop_video_agent.board import board, router
 from sop_video_agent.embed import Embedder, OpenClipEmbedder, embed_clip
@@ -30,7 +31,7 @@ class State:
 state = State()
 app = FastAPI(title="sop-video-agent")
 app.include_router(router)
-__all__ = ["app", "board", "state"]
+__all__ = ["app", "board", "serve_dashboard", "state"]
 
 
 @app.get("/health")
@@ -59,3 +60,12 @@ async def upload_video(file: UploadFile) -> dict[str, str]:
 def search(q: str, k: int = 5) -> list[dict[str, float | str]]:
     hits = state.index.search(state.embedder.embed_text(q), k)
     return [{"clip_id": h.clip_id, "score": h.score} for h in hits]
+
+
+def serve_dashboard(app: FastAPI, dist: Path) -> None:
+    """Serve the built dashboard at /. Added last, so the API routes keep their paths."""
+    if (dist / "index.html").exists():
+        app.mount("/", StaticFiles(directory=dist, html=True), name="dashboard")
+
+
+serve_dashboard(app, Path("dashboard/dist"))
