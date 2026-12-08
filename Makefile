@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: install lint typecheck test check eval run api-types
+.PHONY: install lint typecheck test check eval run api-types web-check
 
 install:
 	$(PY) -m pip install -e ".[dev,data]"
@@ -27,3 +27,6 @@ run:
 api-types:
 	$(PY) scripts/openapi.py dashboard/openapi.json
 	cd dashboard && npx openapi-typescript openapi.json -o src/api/schema.d.ts
+
+web-check:
+	cd dashboard && npm run lint && npm run typecheck && npm test && npm run build
