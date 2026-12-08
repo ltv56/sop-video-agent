@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useVerdicts, type Verdict } from "./api/client";
 import type { Pair } from "./pair";
+import { VerdictGrid } from "./VerdictGrid";
 import { useTip, type Tip } from "./tooltip";
 
 type Filter = "" | "fixed" | "broke";
@@ -36,6 +37,7 @@ type Props = { pair: Pair; labelA: string; labelB: string };
 export function Verdicts({ pair, labelA, labelB }: Props) {
   const verdicts = useVerdicts(pair.a, pair.b);
   const [filter, setFilter] = useState<Filter>("");
+  const [view, setView] = useState<"list" | "grid">("list");
   const tip = useTip();
   if (verdicts.isError) return <p className="state err">Could not load verdicts: {verdicts.error.message}</p>;
   if (!verdicts.data) return <p className="state">Loading verdicts…</p>;
@@ -46,6 +48,13 @@ export function Verdicts({ pair, labelA, labelB }: Props) {
     <section className="vs">
       <div className="hd">
         <b>Changed verdicts</b>
+        <span className="seg" role="group" aria-label="List or grid">
+          {(["list", "grid"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+              {v === "list" ? "List" : "Grid"}
+            </button>
+          ))}
+        </span>
         <span className="sp" />
         <span className="seg" role="group" aria-label="Filter verdicts">
           {FILTERS.map(([f, name]) => (
@@ -59,6 +68,10 @@ export function Verdicts({ pair, labelA, labelB }: Props) {
       </div>
       {all.length === 0 ? (
         <p className="state">A and B agree on every clip and rule.</p>
+      ) : view === "grid" ? (
+        <div className="scroll">
+          <VerdictGrid all={all} shown={shown} tipOf={(v) => verdictTip(v, labelA, labelB)} />
+        </div>
       ) : (
         <ul className="dl" aria-label="Changed verdicts">
           {shown.map((v) => (

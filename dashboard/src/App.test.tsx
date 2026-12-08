@@ -181,4 +181,23 @@ describe("App", () => {
     expect(tip).toHaveTextContent("B · pipeline + recheck r1not flagged");
     expect(tip).toHaveTextContent("B broke it");
   });
+
+  it("lays the changed verdicts out by class and rule in the Grid view", async () => {
+    history.replaceState(null, "", "/?a=ac4903320342&b=eaa24f550cb5");
+    serve({ "/api/runs": RUNS, "/api/compare": COMPARE, "/api/verdicts": VERDICTS });
+    show();
+    await screen.findByRole("list", { name: "Changed verdicts" });
+    fireEvent.click(screen.getByRole("button", { name: "Grid" }));
+    const grid = screen.getByRole("table", { name: "Changed verdicts by class and rule" });
+    expect(within(grid).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "R1", "R3"]);
+    expect(within(grid).getAllByRole("rowheader").map((h) => h.textContent)).toEqual([
+      "Safe Walkway Violation",
+      "Safe Walkway",
+      "Closed Panel Cover",
+    ]);
+    const row = within(grid).getByRole("row", { name: /Safe Walkway Violation/ });
+    expect(within(row).getByLabelText("0_tr55, broke")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Fixed/ }));
+    expect(within(grid).queryByLabelText("0_tr55, broke")).toBeNull();
+  });
 });

@@ -551,3 +551,60 @@
 .seg .ic {
   margin-right: 4px;
 }
+
+.vs .scroll {
+  overflow: auto;
+  min-height: 0;
+}
+.wf {
+  border-collapse: separate;
+  border-spacing: 4px;
+  width: 100%;
+  max-width: 900px;
+  table-layout: fixed;
+}
+.wf thead th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mute);
+  text-align: left;
+  padding: 0 4px;
+}
+.wf thead th:first-child {
+  width: 190px;
+}
+.wf tbody th {
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 6px;
+}
+.wf td {
+  background: var(--soft);
+  border-radius: 6px;
+  padding: 5px;
+  vertical-align: top;
+  line-height: 0;
+}
+.sq {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: 1px;
+  border-radius: 3px;
+  outline: none;
+}
+.sq.fixed {
+  background: var(--good);
+}
+.sq.broke {
+  background: var(--bad);
+}
+.sq:hover,
+.sq:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--pick);
+}
