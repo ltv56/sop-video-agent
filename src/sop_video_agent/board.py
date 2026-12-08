@@ -1,13 +1,14 @@
 """Read-only API behind the dashboard: the runs listed in results/benchmark.yaml."""
 
 from pathlib import Path
+from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from sop_video_agent.eval import false_alarm_rate, rule_metrics
 from sop_video_agent.pipeline import RunResult, load_run
-from sop_video_agent.report import score, summarize_usage
+from sop_video_agent.report import changed_settings, compare_metrics, score, summarize_usage
 from sop_video_agent.results import SPLIT_ROLE, load_benchmark, method
 from sop_video_agent.truth import TruthTable, load_truth
 
@@ -33,6 +34,33 @@ class RunSummary(BaseModel):
     workers: int
 
 
+class MetricDiff(BaseModel):
+    name: str
+    a: float
+    b: float
+    diff: float
+    lo: float
+    hi: float
+    change: Literal["better", "worse", "no clear difference"]
+    higher_is_better: bool
+
+
+class Comparison(BaseModel):
+    a: str
+    b: str
+    units: int
+    unit: str
+    resampled: str
+    resampled_units: int
+    boot_n: int
+    seed: int
+    changed: list[str]
+    metrics: list[MetricDiff]
+
+
+BOOT_N = 1000
+
+
 class Board:
     """Runs and labels, read once from a results folder."""
 
@@ -43,6 +71,19 @@ class Board:
         self.results = results
         self._runs: dict[str, RunResult] | None = None
         self._truth: TruthTable | None = None
+        self._compared: dict[tuple[str, str], Comparison] = {}
+
+    def run(self, run_id: str) -> RunResult:
+        run = self.runs().get(run_id)
+        if run is None:
+            raise HTTPException(404, f"no published run {run_id}")
+        return run
+
+    def compare(self, a: str, b: str) -> Comparison:
+        # about 6 s per pair on the real runs, so keep each answer
+        if (a, b) not in self._compared:
+            self._compared[a, b] = compare(self.run(a), self.run(b), self.truth())
+        return self._compared[a, b]
 
     def runs(self) -> dict[str, RunResult]:
         if self._runs is None:
@@ -83,6 +124,38 @@ def summarize(run: RunResult, truth: TruthTable | None) -> RunSummary:
     )
 
 
+def compare(a: RunResult, b: RunResult, truth: TruthTable | None) -> Comparison:
+    scoring = score(a, truth)
+    try:
+        metrics = compare_metrics(a, b, BOOT_N, truth)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    return Comparison(
+        a=a.run_id,
+        b=b.run_id,
+        units=scoring.count,
+        unit=scoring.unit,
+        resampled=scoring.resampled,
+        resampled_units=len({p.group or p.clip_id for p in scoring.predictions}),
+        boot_n=BOOT_N,
+        seed=a.config.seed,
+        changed=changed_settings(a, b),
+        metrics=[
+            MetricDiff(
+                name=m.name,
+                a=m.a,
+                b=m.b,
+                diff=m.diff,
+                lo=m.lo,
+                hi=m.hi,
+                change=m.change,  # type: ignore[arg-type]
+                higher_is_better=m.higher_is_better,
+            )
+            for m in metrics
+        ],
+    )
+
+
 board = Board(Path("results"))
 router = APIRouter(prefix="/api")
 
@@ -91,3 +164,8 @@ router = APIRouter(prefix="/api")
 def list_runs() -> list[RunSummary]:
     truth = board.truth()
     return [summarize(run, truth) for run in board.runs().values()]
+
+
+@router.get("/compare")
+def compare_runs(a: str, b: str) -> Comparison:
+    return board.compare(a, b)

@@ -240,6 +240,7 @@ class MetricChange:
     lo: float
     hi: float
     change: str
+    higher_is_better: bool
 
     def describe(self) -> str:
         return f"{self.name} ({self.diff:+.2f} {format_ci(self.lo, self.hi, sign=True)})"
@@ -259,7 +260,9 @@ def compare_metrics(
     out = []
     for name, fn, higher in rows:
         diff, lo, hi = paired_bootstrap(pa, pb, fn, boot_n, a.config.seed)
-        out.append(MetricChange(name, fn(pa), fn(pb), diff, lo, hi, verdict(lo, hi, higher)))
+        out.append(
+            MetricChange(name, fn(pa), fn(pb), diff, lo, hi, verdict(lo, hi, higher), higher)
+        )
     return out
 
 

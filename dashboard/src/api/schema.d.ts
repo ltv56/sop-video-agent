@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare Runs */
+        get: operations["compare_runs_api_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -25,6 +42,56 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Comparison */
+        Comparison: {
+            /** A */
+            a: string;
+            /** B */
+            b: string;
+            /** Boot N */
+            boot_n: number;
+            /** Changed */
+            changed: string[];
+            /** Metrics */
+            metrics: components["schemas"]["MetricDiff"][];
+            /** Resampled */
+            resampled: string;
+            /** Resampled Units */
+            resampled_units: number;
+            /** Seed */
+            seed: number;
+            /** Unit */
+            unit: string;
+            /** Units */
+            units: number;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** MetricDiff */
+        MetricDiff: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "better" | "worse" | "no clear difference";
+            /** Diff */
+            diff: number;
+            /** Hi */
+            hi: number;
+            /** Higher Is Better */
+            higher_is_better: boolean;
+            /** Lo */
+            lo: number;
+            /** Name */
+            name: string;
+        };
         /** RuleF1 */
         RuleF1: {
             /** F1 */
@@ -61,6 +128,19 @@ export interface components {
             /** Workers */
             workers: number;
         };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -70,6 +150,38 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    compare_runs_api_compare_get: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_runs_get: {
         parameters: {
             query?: never;
